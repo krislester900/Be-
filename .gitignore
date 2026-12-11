@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# local server data (sqlite db, sessions)
+data/
+server/data/

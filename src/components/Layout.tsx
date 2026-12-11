@@ -1,14 +1,17 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import type { Profile } from '../lib/types';
+import { useAuth } from '../lib/auth';
 
 const nav = [
   { to: '/', icon: 'dashboard', label: 'Tableau de bord', section: 'Mon espace' },
   { to: '/profil', icon: 'person', label: 'Mon profil', section: 'Mon espace' },
   { to: '/cv', icon: 'description', label: 'Mon CV', section: 'Mon espace' },
+  { to: '/suivi', icon: 'track_changes', label: 'Mon suivi', section: 'Mon espace' },
+  { to: '/connexion', icon: 'account_circle', label: 'Mon compte', section: 'Mon espace' },
   { to: '/emploi', icon: 'work', label: 'Emploi & Budget', section: 'Trouver ma voie' },
-  { to: '/orientation', icon: 'school', label: 'Orientation & Écoles', section: 'Trouver ma voie' },
+  { to: '/orientation', icon: 'explore', label: 'Orientation & Écoles', section: 'Trouver ma voie' },
   { to: '/agent', icon: 'smart_toy', label: 'Agent IA', section: 'Trouver ma voie' },
-  { to: '/suivi', icon: 'track_changes', label: 'Mon suivi', section: 'Trouver ma voie' },
+  { to: '/feedback', icon: 'rate_review', label: 'Feedback', section: 'Trouver ma voie' },
 ];
 
 function titleFor(path: string) {
@@ -19,14 +22,17 @@ function titleFor(path: string) {
   if (path.startsWith('/orientation')) return 'Orientation & Écoles';
   if (path.startsWith('/agent')) return 'Agent IA — Conseiller';
   if (path.startsWith('/suivi')) return 'Mon suivi';
+  if (path.startsWith('/connexion')) return 'Connexion / Compte';
+  if (path.startsWith('/feedback')) return 'Feedback';
   return 'CapHorizon';
 }
 
 export default function Layout({ profile }: { profile: Profile }) {
   const location = useLocation();
-  const initials = ((profile.firstName?.[0] || 'C') + (profile.lastName?.[0] || 'H')).toUpperCase();
-  const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(' ') || 'Ton profil';
-  const subtitle = profile.targetRole || 'Définis ton objectif';
+  const { user, logout } = useAuth();
+  const initials = ((profile.firstName?.[0] || user?.name?.[0] || 'C') + (profile.lastName?.[0] || user?.name?.split(' ')?.[1]?.[0] || 'H')).toUpperCase();
+  const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(' ') || user?.name || 'Ton profil';
+  const subtitle = profile.targetRole || (user ? user.email : 'Définis ton objectif');
 
   return (
     <div className="app-shell">
@@ -61,6 +67,16 @@ export default function Layout({ profile }: { profile: Profile }) {
               <div className="user-sub" style={{whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>{subtitle}</div>
             </div>
           </div>
+          <NavLink to="/connexion" className="nav-item" style={{marginTop:10, justifyContent:'center'}}>
+            <span className="material-symbols-outlined" aria-hidden="true">{user ? 'account_circle' : 'login'}</span>
+            <span>{user ? 'Mon compte' : 'Se connecter'}</span>
+          </NavLink>
+          {user && (
+            <button className="nav-item" onClick={() => { logout(); }} style={{marginTop:6, justifyContent:'center', background:'#FFF6F6', color:'#BA1A1A'}}>
+              <span className="material-symbols-outlined" aria-hidden="true">logout</span>
+              <span>Se déconnecter</span>
+            </button>
+          )}
         </div>
       </aside>
 

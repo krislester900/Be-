@@ -7,10 +7,14 @@ import Emploi from './pages/Emploi';
 import Orientation from './pages/Orientation';
 import AgentPage from './pages/AgentPage';
 import Suivi from './pages/Suivi';
+import AuthPage from './pages/AuthPage';
+import FeedbackPage from './pages/FeedbackPage';
 import { useAppState } from './hooks/useAppState';
+import { useAuth } from './lib/auth';
 
 export default function App() {
-  const [state, setState] = useAppState();
+  const { user } = useAuth();
+  const [state, setState] = useAppState(user);
 
   return (
     <Routes>
@@ -22,6 +26,8 @@ export default function App() {
         <Route path="/orientation" element={<Orientation profile={state.profile} />} />
         <Route path="/agent" element={<AgentPage profile={state.profile} goals={state.goals} applications={state.applications} onAddGoal={(goal)=>setState(s=>({...s, goals:[goal, ...s.goals]}))} />} />
         <Route path="/suivi" element={<Suivi goals={state.goals} applications={state.applications} onGoalsChange={(goals)=>setState(s=>({...s, goals}))} onApplicationsChange={(applications)=>setState(s=>({...s, applications}))} />} />
+        <Route path="/connexion" element={<AuthPage />} />
+        <Route path="/feedback" element={<FeedbackPage />} />
       </Route>
     </Routes>
   );

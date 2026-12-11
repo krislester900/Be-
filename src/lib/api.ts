@@ -1,0 +1,36 @@
+import type { AppState } from './storage';
+
+async function req<T>(url: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(url, {
+    headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+    credentials: 'include',
+    ...init,
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const err: any = new Error(data?.message || `Erreur ${r.status}`);
+    err.status = r.status;
+    err.data = data;
+    throw err;
+  }
+  return data as T;
+}
+
+export type User = { id: string; email: string; name: string };
+
+export const api = {
+  me: () => req<{ user: User | null }>('/api/auth/me'),
+  register: (p: { email: string; password: string; name: string }) => req<{ user: User }>('/api/auth/register', { method: 'POST', body: JSON.stringify(p) }),
+  login: (p: { email: string; password: string }) => req<{ user: User }>('/api/auth/login', { method: 'POST', body: JSON.stringify(p) }),
+  logout: () => req<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+  getState: () => req<{ state: (Partial<AppState> & { updatedAt?: string }) | null }>('/api/state'),
+  putState: (state: AppState) => req<{ ok: boolean; updatedAt: string }>('/api/state', { method: 'PUT', body: JSON.stringify(state) }),
+  feedback: (p: { message: string; email?: string; page?: string; rating?: number }) => req<{ ok: boolean }>('/api/feedback', { method: 'POST', body: JSON.stringify(p) }),
+  sources: (p: { lat?: number; lng?: number; country?: string }) => {
+    const q = new URLSearchParams();
+    if (typeof p.lat === 'number') q.set('lat', String(p.lat));
+    if (typeof p.lng === 'number') q.set('lng', String(p.lng));
+    if (p.country) q.set('country', p.country);
+    return req<any>(`/api/sources?${q.toString()}`);
+  },
+};

@@ -1,0 +1,86 @@
+import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+export function openDb(dataDir) {
+  fs.mkdirSync(dataDir, { recursive: true });
+  const db = new DatabaseSync(path.join(dataDir, 'caphorizon.db'));
+  db.exec('PRAGMA journal_mode=WAL;');
+  db.exec('PRAGMA foreign_keys=ON;');
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL DEFAULT '',
+      password_hash TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS sessions (
+      token TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS user_state (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      profile_json TEXT NOT NULL DEFAULT '{}',
+      goals_json TEXT NOT NULL DEFAULT '[]',
+      applications_json TEXT NOT NULL DEFAULT '[]',
+      cv_style_json TEXT NOT NULL DEFAULT '{}',
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS feedback (
+      id TEXT PRIMARY KEY,
+      user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      email TEXT,
+      page TEXT,
+      rating INTEGER,
+      message TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+  `);
+  return db;
+}
+
+export function uid(prefix='id') { return `${prefix}_${crypto.randomBytes(12).toString('hex')}`; }
+
+export function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `scrypt:${salt}:${hash}`;
+}
+
+export function verifyPassword(password, stored) {
+  const [scheme, salt, hash] = String(stored||'').split(':');
+  if (scheme !== 'scrypt' || !salt || !hash) return false;
+  const out = crypto.scryptSync(password, salt, 64).toString('hex');
+  try { return crypto.timingSafeEqual(Buffer.from(hash,'hex'), Buffer.from(out,'hex')); } catch { return false; }
+}
+
+export function createSession(db, userId, days=30) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const now = new Date();
+  const exp = new Date(now.getTime() + days*86400000);
+  db.prepare('INSERT INTO sessions (token,user_id,created_at,expires_at) VALUES (?,?,?,?)')
+    .run(token, userId, now.toISOString(), exp.toISOString());
+  return { token, expiresAt: exp.toISOString() };
+}
+
+export function getSessionUser(db, token) {
+  if (!token) return null;
+  const row = db.prepare(`
+    SELECT u.id, u.email, u.name, s.expires_at
+    FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?`).get(token);
+  if (!row) return null;
+  if (new Date(row.expires_at).getTime() < Date.now()) {
+    db.prepare('DELETE FROM sessions WHERE token=?').run(token);
+    return null;
+  }
+  return { id: row.id, email: row.email, name: row.name };
+}
+
+export function deleteSession(db, token) {
+  if (token) db.prepare('DELETE FROM sessions WHERE token=?').run(token);
+}

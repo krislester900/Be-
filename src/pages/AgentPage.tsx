@@ -232,8 +232,16 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
             ))}
             {loading && (
               <div style={{display:'flex', justifyContent:'flex-start'}}>
-                <div style={{maxWidth:'85%', padding:'12px 14px', border:'2px solid #111', borderRadius:12, background:'#FFFFFF', boxShadow:'3px 3px 0 #111', fontSize:14, color:'#434657'}}>
-                  CapHorizon réfléchit…
+                <div className="thinking-bubble" aria-label="L’agent réfléchit">
+                  <div className="thinking-avatar">
+                    <span className="material-symbols-outlined" style={{fontSize:16}}>smart_toy</span>
+                  </div>
+                  <div>
+                    <div className="thinking-label">CapHorizon réfléchit…</div>
+                    <div className="thinking-dots">
+                      <span></span><span></span><span></span>
+                    </div>
+                  </div>
                 </div>
               </div>
             )}

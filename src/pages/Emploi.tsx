@@ -3,6 +3,7 @@ import MapView, { type MapMarker } from '../components/MapView';
 import type { Profile, Application } from '../lib/types';
 import { uid } from '../lib/storage';
 import { fetchNearbyPlaces, geocodeCity, reverseGeocode, placePopup, mapsSearchUrl, jobsSearchUrl, type Place, type GeoPoint } from '../lib/geo';
+import { api } from '../lib/api';
 
 const DEFAULT_CENTER: GeoPoint = { lat: 48.8566, lng: 2.3522, label: 'Paris' }; // fallback only if no city & no geoloc
 
@@ -20,6 +21,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [locStatus, setLocStatus] = useState('');
+  const [sources, setSources] = useState<any>(null);
 
   // budget calc (no mock values)
   const [salary, setSalary] = useState(profile.targetSalary || 0);
@@ -53,6 +55,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
       setCenterLabel(name ? `Ma position (${name})` : 'Ma position');
       if (name && !cityInput) setCityInput(name);
       setLocStatus('');
+      refreshSources(p.lat, p.lng);
     }, (err) => {
       setLocStatus('');
       setError(err.code === 1 ? "Localisation refusée. Autorise la position ou saisis ta ville." : "Impossible d'obtenir ta position. Saisis ta ville.");
@@ -66,9 +69,17 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
     try {
       const g = await geocodeCity(q);
       if (!g) { setError("Ville introuvable. Essaie avec un nom plus précis (ex. \"Lyon, France\")."); }
-      else { setCenter(g); setCenterLabel(g.label || q); }
+      else { setCenter(g); setCenterLabel(g.label || q); refreshSources(g.lat, g.lng); }
     } catch { setError("Erreur lors de la recherche de la ville."); }
     finally { setLoading(false); }
+  }
+
+  async function refreshSources(lat: number, lng: number) {
+    try {
+      const r = await api.sources({ lat, lng });
+      setSources(r);
+      if (r?.location?.city && !cityInput) setCityInput(r.location.city);
+    } catch { /* sources non bloquantes */ }
   }
 
   async function loadPlaces() {
@@ -79,7 +90,10 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
     if (kinds.length === 0) { setPlaces([]); return; }
     setLoading(true); setError('');
     try {
-      const res = await fetchNearbyPlaces(center, radiusKm * 1000, kinds);
+      const [res] = await Promise.all([
+        fetchNearbyPlaces(center, radiusKm * 1000, kinds),
+        refreshSources(center.lat, center.lng),
+      ]);
       setPlaces(res);
       setSelectedId(null);
       if (res.length === 0) setError("Aucun lieu trouvé dans cette zone. Essaie un rayon plus large ou un autre endroit.");
@@ -236,8 +250,20 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
               {selected && <button className="nb-btn" onClick={()=>addToSuivi(selected)}><span className="material-symbols-outlined" style={{fontSize:18}}>add</span>Ajouter au suivi</button>}
             </div>
             <p style={{fontSize:12, color:'#434657', marginTop:10, marginBottom:0}}>
-              Les lieux (entreprises/écoles/universités) viennent d’OpenStreetMap en temps réel. Pour les offres d’emploi, le bouton ouvre une recherche d’offres pour ton métier dans ta zone (les connecter en direct dans l’app pourra se faire ensuite via une source d’offres).
+              Les lieux (entreprises/écoles/universités) viennent d’OpenStreetMap en temps réel autour de ta position. Les sources d’offres ci-dessous s’adaptent automatiquement à ton pays/zone.
             </p>
+            {sources?.sources && (
+              <div className="nb-card-sm" style={{padding:12, marginTop:12, boxShadow:'none', background:'#FAF9F5'}}>
+                <div style={{fontWeight:800, fontSize:13, marginBottom:8}}>
+                  Sources suggérées pour ta zone {sources.location?.countryCode && sources.location.countryCode !== 'GLOBAL' ? `(${sources.location.countryCode})` : '(globales)'}
+                </div>
+                <div style={{display:'flex', flexDirection:'column', gap:6}}>
+                  {(sources.sources.jobs || []).slice(0,3).map((s:any) => (
+                    <a key={s.url} href={s.url} target="_blank" rel="noreferrer" style={{fontSize:13, textDecoration:'underline', color:'#0047FF'}}>{s.name} — offres d’emploi</a>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
 
           <section className="nb-card" style={{padding:20}}>
