@@ -244,6 +244,7 @@ input, select, textarea { font-family: inherit; }
   .cv-preview-wrap { position:static !important; }
   .cv-body { grid-template-columns: 1fr !important; padding:18px !important; gap:18px !important; }
   .mapview { height:300px !important; }
+  .mapview > iframe { height:300px !important; }
   .agent-chat { height:calc(100dvh - 205px); min-height:420px !important; }
   .agent-quick { flex-wrap:nowrap !important; overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:2px; }
   .agent-quick .nb-chip { flex-shrink:0; }

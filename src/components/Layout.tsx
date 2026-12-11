@@ -10,7 +10,6 @@ const nav = [
   { to: '/profil', icon: 'person', label: 'Mon profil', section: 'Mon espace' },
   { to: '/cv', icon: 'description', label: 'Mon CV', section: 'Mon espace' },
   { to: '/suivi', icon: 'track_changes', label: 'Mon suivi', section: 'Mon espace' },
-  { to: '/connexion', icon: 'account_circle', label: 'Mon compte', section: 'Mon espace' },
   { to: '/emploi', icon: 'work', label: 'Jobs Matches CI', section: 'Trouver ma voie' },
   { to: '/orientation', icon: 'explore', label: 'Orientation & Écoles', section: 'Trouver ma voie' },
   { to: '/agent', icon: 'smart_toy', label: 'Agent IA', section: 'Trouver ma voie' },

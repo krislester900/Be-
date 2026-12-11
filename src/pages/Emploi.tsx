@@ -6,14 +6,15 @@ import { uid } from '../lib/storage';
 import { fetchNearbyPlaces, geocodeCity, reverseGeocode, placePopup, jobsSearchUrl, type Place, type GeoPoint } from '../lib/geo';
 import { api } from '../lib/api';
 import {
-  CI_DEFAULT_CENTER, CI_QUICK_PLACES, CI_CONTRACTS, CI_WORK_MODES, CI_SECTORS,
-  DEFAULT_JOB_PREFS, computeMatch, profileCompleteness, formatFCFA,
-  ciJobSearchLinks, googleMapsUrl, whatsappShareUrl, type JobMatchPrefs, type MatchBreakdown,
+  CI_DEFAULT_CENTER, CI_QUICK_PLACES, CI_CONTRACTS, CI_WORK_MODES, CI_SECTORS, CI_COMPANIES,
+  DEFAULT_JOB_PREFS, computeMatch, computeJobMatch, profileCompleteness, formatFCFA,
+  googleMapsUrl, whatsappShareUrl, type JobMatchPrefs, type MatchBreakdown, type JobOffer,
 } from '../lib/ci';
 
 const PREFS_KEY = 'caphorizon_jobs_prefs_v1';
 const SAVED_KEY = 'caphorizon_jobs_saved_v1';
 const ALERTS_KEY = 'caphorizon_jobs_alerts_v1';
+const SAVED_OFFERS_KEY = 'caphorizon_jobs_saved_offers_v1';
 
 type SavedPlace = { id: string; name: string; city?: string; category: string };
 type JobAlert = { id: string; keyword: string; city: string; contract: string; freq: string; createdAt: string };
@@ -51,7 +52,6 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [locStatus, setLocStatus] = useState('');
-  const [sources, setSources] = useState<any>(null);
 
   // Préférences "Jobs Matches" (contrat, mode, secteur, ville souhaitée)
   const [prefs, setPrefs] = useState<JobMatchPrefs>(() => loadJSON(PREFS_KEY, DEFAULT_JOB_PREFS));
@@ -65,6 +65,15 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
   const [alertKeyword, setAlertKeyword] = useState(profile.targetRole || '');
   const [alertCity, setAlertCity] = useState(profile.city || 'Abidjan');
   const [alertFreq, setAlertFreq] = useState('Chaque semaine');
+
+  // Offres récupérées directement sur les sites carrières des entreprises
+  const [jobs, setJobs] = useState<JobOffer[]>([]);
+  const [jobsSources, setJobsSources] = useState<any[]>([]);
+  const [jobsLoading, setJobsLoading] = useState(false);
+  const [jobsError, setJobsError] = useState('');
+  const [jobCompanyFilter, setJobCompanyFilter] = useState('');
+  const [savedOffers, setSavedOffers] = useState<JobOffer[]>(() => loadJSON(SAVED_OFFERS_KEY, []));
+  useEffect(() => { saveJSON(SAVED_OFFERS_KEY, savedOffers); }, [savedOffers]);
 
   // budget calc en FCFA (aucune valeur fictive)
   const [salary, setSalary] = useState(profile.targetSalary || 0);
@@ -90,10 +99,25 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
     return () => { cancelled = true; };
   }, []); // once
 
+  async function loadJobs(refresh = false) {
+    setJobsLoading(true); setJobsError('');
+    try {
+      const r = refresh ? await api.jobsRefresh() : await api.jobs();
+      setJobs(Array.isArray(r?.jobs) ? r.jobs : []);
+      setJobsSources(Array.isArray(r?.sources) ? r.sources : []);
+    } catch {
+      setJobsError("Impossible de récupérer les offres des entreprises pour le moment. Réessaie avec le bouton Actualiser.");
+    } finally { setJobsLoading(false); }
+  }
+  useEffect(() => { loadJobs(false); }, []);
+
+  function scrollToOffers() {
+    document.getElementById('offres-directes')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   async function refreshSources(lat: number, lng: number) {
     try {
-      const r = await api.sources({ lat, lng, country: 'CI' });
-      setSources(r);
+      await api.sources({ lat, lng, country: 'CI' }); // sources CI (contexte) — l'affichage passe par les offres directes des entreprises
     } catch { /* sources non bloquantes */ }
   }
 
@@ -166,6 +190,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
   const selectedEntry = scored.find(s => s.place.id === selectedId) || null;
   const selected: Place | null = selectedEntry?.place || null;
   const selectedMatch: MatchBreakdown | null = selectedEntry?.match || null;
+  const selectedCompany = selected ? companyForPlace(selected) : undefined;
   useEffect(() => { if (selectedId && !scored.some(s => s.place.id === selectedId)) setSelectedId(null); }, [scored, selectedId]);
 
   const afterTransport = salary - transport;
@@ -176,7 +201,33 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
 
   const completeness = useMemo(() => profileCompleteness(profile), [profile]);
   const searchCityForLinks = cityInput || profile.city || 'Abidjan';
-  const offerLinks = useMemo(() => ciJobSearchLinks(queryRole || profile.targetRole || '', searchCityForLinks, prefs), [queryRole, profile.targetRole, searchCityForLinks, prefs]);
+
+  const scoredJobs = useMemo(() => {
+    const qTokens = (queryRole || profile.targetRole || '').toLowerCase().split(/[^a-z0-9àâäéèêëîïôöùûüç-]+/i).filter(x => x.length >= 2);
+    return jobs
+      .filter(j => !jobCompanyFilter || j.company.toLowerCase().includes(jobCompanyFilter.toLowerCase()))
+      .filter(j => prefs.contract === 'Tous' || !j.contract || j.contract === prefs.contract)
+      .filter(j => {
+        if (qTokens.length === 0) return true;
+        const hay = `${j.title} ${j.company} ${j.location} ${j.description || ''}`.toLowerCase();
+        return qTokens.some(tok => hay.includes(tok));
+      })
+      .map(job => ({ job, match: computeJobMatch(job, profile, prefs, queryRole) }))
+      .sort((a, b) => b.match.total - a.match.total);
+  }, [jobs, jobCompanyFilter, prefs.contract, queryRole, profile, prefs]);
+
+  function addJobToSuivi(job: JobOffer) {
+    if (applications.some(a => a.company === job.company && a.role === job.title)) return;
+    onApplicationsChange([{ id: uid('app'), role: job.title, company: job.company, city: job.location || searchCityForLinks, salary: 0, status: 'à postuler', date: new Date().toISOString().slice(0,10), note: `Offre directe (${job.source}) — ${job.url}` }, ...applications]);
+  }
+  function toggleSavedOffer(job: JobOffer) {
+    setSavedOffers(prev => prev.some(o => o.id === job.id) ? prev.filter(o => o.id !== job.id) : [job, ...prev]);
+  }
+  const isSavedOffer = (id: string) => savedOffers.some(o => o.id === id);
+  function companyForPlace(place: Place) {
+    const norm = (s: string) => s.toLowerCase();
+    return CI_COMPANIES.find(c => norm(place.name).includes(norm(c.name).split(' ')[0]) || norm(c.name).includes(norm(place.name).split(' ')[0]));
+  }
 
   function addToSuivi(place: Place) {
     const role = queryRole.trim() || profile.targetRole || `Candidature - ${place.name}`;
@@ -323,9 +374,9 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
             <div style={{display:'flex', gap:8, flexWrap:'wrap', alignItems:'center', marginBottom:12}}>
               <button type="button" className="nb-btn mint" onClick={locateMe}><span className="material-symbols-outlined" style={{fontSize:18}}>my_location</span>Autour de moi</button>
               <button type="button" className="nb-btn primary" onClick={loadPlaces} disabled={loading}><span className="material-symbols-outlined" style={{fontSize:18}}>bolt</span>{loading ? 'Recherche des matches…' : 'Afficher mes matches'}</button>
-              <a className="nb-btn" href={jobsSearchUrl(queryRole || profile.targetRole, searchCityForLinks)} target="_blank" rel="noreferrer">
-                <span className="material-symbols-outlined" style={{fontSize:18}}>work</span>Offres en Côte d’Ivoire
-              </a>
+              <button type="button" className="nb-btn" onClick={scrollToOffers}>
+                <span className="material-symbols-outlined" style={{fontSize:18}}>work</span>Voir les offres directes ({jobs.length})
+              </button>
             </div>
 
             <div style={{display:'flex', gap:14, flexWrap:'wrap', marginBottom:10, fontSize:13}}>
@@ -411,7 +462,20 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
               </>
             )}
             <div style={{display:'flex', gap:8, flexWrap:'wrap', marginTop:14}}>
-              {selected && <a className="nb-btn primary" href={jobsSearchUrl(`${queryRole || profile.targetRole} ${selected.name}`, selected.city || searchCityForLinks)} target="_blank" rel="noreferrer"><span className="material-symbols-outlined" style={{fontSize:18}}>work</span>Voir les offres (cette entreprise)</a>}
+              {selected && selectedCompany?.mode === 'flux' && (
+                <button type="button" className="nb-btn primary" onClick={()=>{ setJobCompanyFilter(selectedCompany.name); scrollToOffers(); }}>
+                  <span className="material-symbols-outlined" style={{fontSize:18}}>work</span>Offres directes {selectedCompany.name} ({jobs.filter(j => j.company.toLowerCase().includes(selectedCompany.name.toLowerCase())).length})
+                </button>
+              )}
+              {selected && selectedCompany && selectedCompany.mode !== 'flux' && (
+                <a className="nb-btn primary" href={selectedCompany.careersUrl} target="_blank" rel="noreferrer"><span className="material-symbols-outlined" style={{fontSize:18}}>work</span>Offres sur le site de {selectedCompany.name}</a>
+              )}
+              {selected && !selectedCompany && selected.website && (
+                <a className="nb-btn primary" href={selected.website} target="_blank" rel="noreferrer"><span className="material-symbols-outlined" style={{fontSize:18}}>work</span>Site de l’entreprise (offres)</a>
+              )}
+              {selected && !selectedCompany && !selected.website && (
+                <a className="nb-btn primary" href={jobsSearchUrl(`${queryRole || profile.targetRole} offres emploi ${selected.name}`, selected.city || searchCityForLinks)} target="_blank" rel="noreferrer"><span className="material-symbols-outlined" style={{fontSize:18}}>work</span>Offres de cette entreprise</a>
+              )}
               {selected && <a className="nb-btn" href={googleMapsUrl(selected.name, selected.city || cityInput)} target="_blank" rel="noreferrer"><span className="material-symbols-outlined" style={{fontSize:18}}>directions</span>Itinéraire</a>}
               {selected && <button className="nb-btn" onClick={()=>addToSuivi(selected)}><span className="material-symbols-outlined" style={{fontSize:18}}>add</span>Ajouter au suivi</button>}
               {selected && <button className="nb-btn yellow" onClick={()=>toggleSaved(selected)}><span className="material-symbols-outlined" style={{fontSize:18}}>{isSaved(selected.id) ? 'star' : 'star_border'}</span>{isSaved(selected.id) ? 'Sauvegardée' : 'Sauvegarder'}</button>}
@@ -419,26 +483,75 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
             </div>
           </section>
 
-          {/* Offres réelles en Côte d’Ivoire (liens externes ciblés, aucune offre inventée) */}
-          <section className="nb-card" style={{padding:20}}>
-            <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Offres réelles en Côte d’Ivoire</h3>
-            <p style={{margin:'0 0 12px', color:'#434657', fontSize:14}}>Ces boutons ouvrent les sites d’emploi ivoiriens avec <strong>tes</strong> critères (métier, ville, contrat, secteur). CapHorizon n’invente pas d’offres : tu postules sur les sites des employeurs.</p>
+          {/* Offres DIRECTES des entreprises : récupérées sur leurs sites carrières officiels */}
+          <section className="nb-card" id="offres-directes" style={{padding:20, scrollMarginTop:90}}>
+            <div style={{display:'flex', justifyContent:'space-between', gap:10, alignItems:'flex-start', flexWrap:'wrap'}}>
+              <div style={{flex:'1 1 240px'}}>
+                <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Offres directes des entreprises</h3>
+                <p style={{margin:0, color:'#434657', fontSize:14}}>Récupérées sur les <strong>sites carrières officiels</strong> des entreprises ivoiriennes, classées par ton match. « Postuler » t’emmène sur le site de l’entreprise — pas chez un intermédiaire.</p>
+              </div>
+              <button type="button" className="nb-btn" onClick={()=>loadJobs(true)} disabled={jobsLoading}><span className="material-symbols-outlined" style={{fontSize:18}}>refresh</span>{jobsLoading ? 'Actualisation…' : 'Actualiser'}</button>
+            </div>
+            {jobsSources.length > 0 && (
+              <div style={{display:'flex', gap:8, flexWrap:'wrap', marginTop:12}}>
+                {jobsSources.map((s:any) => (
+                  <span key={s.source} className="nb-tag" style={{background: s.error ? '#FFE1E1' : '#CFF7EC'}}>{s.company} : {s.error ? 'source indisponible' : `${s.count} offre(s) CI`}</span>
+                ))}
+                {jobCompanyFilter && <button type="button" className="nb-tag" style={{background:'#FFD600', cursor:'pointer'}} onClick={()=>setJobCompanyFilter('')}>Entreprise : {jobCompanyFilter} ×</button>}
+              </div>
+            )}
+            {jobsError && <p style={{fontSize:13, color:'#BA1A1A', margin:'10px 0 0', fontWeight:600}}>{jobsError}</p>}
+            <div style={{display:'flex', flexDirection:'column', gap:10, marginTop:14}}>
+              {scoredJobs.map(({ job, match }) => (
+                <article key={job.id} className="nb-card-sm" style={{padding:14, boxShadow:'none', background:'#fff'}}>
+                  <div style={{display:'flex', justifyContent:'space-between', gap:8, alignItems:'flex-start'}}>
+                    <div style={{minWidth:0}}>
+                      <div style={{fontWeight:800, fontSize:15}}>{job.title} {isSavedOffer(job.id) && <span style={{color:'#0047FF'}}>★</span>}</div>
+                      <div style={{fontSize:12, color:'#434657', marginTop:2}}><strong>{job.company}</strong>{job.location ? ` · ${job.location}` : ''}{job.contract ? ` · ${job.contract}` : ''}</div>
+                    </div>
+                    <span className="nb-tag" style={{background: matchBadgeBg(match.total), whiteSpace:'nowrap'}}>{match.total}% match</span>
+                  </div>
+                  <div className="progress-track" style={{marginTop:10, height:10}}><div className="progress-fill" style={{width: `${match.total}%`, background: matchBadgeBg(match.total)}} /></div>
+                  <ul style={{margin:'8px 0 0', paddingLeft:18, fontSize:12, color:'#333', lineHeight:'18px'}}>
+                    {match.reasons.map((r,i) => <li key={i}>{r}</li>)}
+                  </ul>
+                  {job.description && <p style={{margin:'8px 0 0', fontSize:13, color:'#333', lineHeight:'19px'}}>{job.description.slice(0, 220)}{job.description.length > 220 ? '…' : ''}</p>}
+                  <div style={{fontSize:11, color:'#434657', marginTop:8}}>Source : {job.source}{job.postedAt ? ` · mise à jour ${String(job.postedAt).slice(0,10)}` : ''}</div>
+                  <div style={{display:'flex', gap:8, flexWrap:'wrap', marginTop:10}}>
+                    <a className="nb-btn primary" href={job.url} target="_blank" rel="noreferrer" style={{padding:'8px 12px'}}><span className="material-symbols-outlined" style={{fontSize:18}}>send</span>Postuler sur le site de l’entreprise</a>
+                    <button type="button" className="nb-btn" style={{padding:'8px 12px'}} onClick={()=>addJobToSuivi(job)}><span className="material-symbols-outlined" style={{fontSize:18}}>add</span>Ajouter au suivi</button>
+                    <button type="button" className="nb-btn yellow" style={{padding:'8px 12px'}} onClick={()=>toggleSavedOffer(job)}><span className="material-symbols-outlined" style={{fontSize:18}}>{isSavedOffer(job.id) ? 'star' : 'star_border'}</span>{isSavedOffer(job.id) ? 'Sauvegardée' : 'Sauvegarder'}</button>
+                    <a className="nb-btn mint" href={whatsappShareUrl(`Offre ${job.company} : ${job.title}${job.location ? ` (${job.location})` : ''} — ${job.url}`)} target="_blank" rel="noreferrer" style={{padding:'8px 12px'}}><span className="material-symbols-outlined" style={{fontSize:18}}>forum</span>WhatsApp</a>
+                  </div>
+                </article>
+              ))}
+              {scoredJobs.length === 0 && !jobsLoading && (
+                <div className="nb-card-sm" style={{padding:16, boxShadow:'none', background:'#FAF9F5'}}>
+                  <div style={{fontWeight:800, marginBottom:6}}>Aucune offre directe pour ces critères pour le moment</div>
+                  <p style={{margin:0, fontSize:14, color:'#434657', lineHeight:'21px'}}>
+                    Élargis ta recherche (vide le mot-clé, choisis « Tous les contrats ») ou clique sur Actualiser. En attendant, les entreprises connectées ci-dessous ouvrent leurs offres sur <strong>leur propre site</strong>.
+                  </p>
+                </div>
+              )}
+              {jobsLoading && scoredJobs.length === 0 && <p style={{fontSize:14, color:'#434657', margin:0}}>Récupération des offres sur les sites des entreprises…</p>}
+            </div>
+
+            <h4 style={{margin:'20px 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:16, fontWeight:700}}>Entreprises ivoiriennes connectées</h4>
+            <p style={{margin:'0 0 12px', color:'#434657', fontSize:13}}>Leurs offres arrivent ici dès que leur site carrières expose un flux exploitable ; en attendant, accès direct à leur espace recrutement officiel.</p>
             <div style={{display:'flex', flexDirection:'column', gap:8}}>
-              {offerLinks.map(l => (
-                <a key={l.name} href={l.url} target="_blank" rel="noreferrer" className="nb-card-sm" style={{padding:12, boxShadow:'none', background:'#fff', display:'flex', justifyContent:'space-between', gap:10, alignItems:'center'}}>
+              {CI_COMPANIES.map(c => (
+                <div key={c.name} className="nb-card-sm" style={{padding:12, boxShadow:'none', background:'#FAF9F5', display:'flex', justifyContent:'space-between', gap:10, alignItems:'center', flexWrap:'wrap'}}>
                   <span>
-                    <strong style={{fontSize:14}}>{l.name}</strong>
-                    <span style={{display:'block', fontSize:12, color:'#434657', marginTop:2}}>{l.detail || 'Côte d’Ivoire'}</span>
+                    <strong style={{fontSize:14}}>{c.name}</strong>{' '}
+                    <span className="nb-tag" style={{background: c.mode === 'flux' ? '#CFF7EC' : '#fff'}}>{c.mode === 'flux' ? 'Flux automatisé' : 'Site officiel'}</span>
+                    <span style={{display:'block', fontSize:12, color:'#434657', marginTop:2}}>{c.note}</span>
                   </span>
-                  <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
-                </a>
+                  {c.mode === 'flux'
+                    ? <button type="button" className="nb-btn primary" style={{padding:'8px 12px'}} onClick={()=>{ setJobCompanyFilter(c.name); scrollToOffers(); }}><span className="material-symbols-outlined" style={{fontSize:18}}>work</span>Voir leurs offres ici</button>
+                    : <a className="nb-btn" href={c.careersUrl} target="_blank" rel="noreferrer" style={{padding:'8px 12px'}}><span className="material-symbols-outlined" style={{fontSize:18}}>open_in_new</span>Leurs offres sur leur site</a>}
+                </div>
               ))}
             </div>
-            {sources?.sources?.jobs && (
-              <p style={{fontSize:12, color:'#434657', margin:'10px 0 0'}}>
-                Sources détectées pour ta zone : {sources.sources.jobs.map((s:any)=>s.name).join(' · ')}
-              </p>
-            )}
           </section>
 
           {/* Entreprises sauvegardées */}
@@ -464,7 +577,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
           {/* Alertes de recherche */}
           <section className="nb-card" style={{padding:20}}>
             <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Alertes de recherche (CI)</h3>
-            <p style={{margin:'0 0 14px', color:'#434657', fontSize:14}}>Enregistre une recherche-type et relance-la en un clic vers les sites ivoiriens. (Conservées sur cet appareil pour l’instant.)</p>
+            <p style={{margin:'0 0 14px', color:'#434657', fontSize:14}}>Enregistre une recherche-type et relance-la en un clic dans les offres directes des entreprises. (Conservées sur cet appareil pour l’instant.)</p>
             <form onSubmit={createAlert}>
               <div className="field-row">
                 <div className="field"><label className="nb-label">Mot-clé / métier</label><input className="nb-input" value={alertKeyword} onChange={e=>setAlertKeyword(e.target.value)} placeholder="Ex. comptable junior" /></div>
@@ -496,7 +609,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
                       <button type="button" className="nb-btn ghost" style={{color:'#BA1A1A', padding:'6px 8px'}} aria-label="Supprimer l’alerte" onClick={()=>setAlerts(prev=>prev.filter(x=>x.id!==a.id))}><span className="material-symbols-outlined" style={{fontSize:18}}>delete</span></button>
                     </div>
                     <div style={{display:'flex', gap:8, flexWrap:'wrap', marginTop:8}}>
-                      <a className="nb-btn" href={jobsSearchUrl(a.keyword, a.city)} target="_blank" rel="noreferrer" style={{padding:'8px 12px'}}><span className="material-symbols-outlined" style={{fontSize:18}}>search</span>Relancer la recherche</a>
+                      <button type="button" className="nb-btn" style={{padding:'8px 12px'}} onClick={()=>{ setQueryRole(a.keyword); setCityInput(a.city); setJobCompanyFilter(''); scrollToOffers(); loadJobs(true); }}><span className="material-symbols-outlined" style={{fontSize:18}}>search</span>Relancer dans les offres directes</button>
                       <a className="nb-btn mint" href={whatsappShareUrl(`Alerte emploi CI : ${a.keyword} à ${a.city} (${a.contract}). À vérifier sur les sites d’emploi ivoiriens.`)} target="_blank" rel="noreferrer" style={{padding:'8px 12px'}}><span className="material-symbols-outlined" style={{fontSize:18}}>forum</span>Partager</a>
                     </div>
                   </div>

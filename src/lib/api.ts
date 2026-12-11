@@ -33,6 +33,8 @@ export const api = {
     if (p.country) q.set('country', p.country);
     return req<any>(`/api/sources?${q.toString()}`);
   },
+  jobs: () => req<{ ok: boolean; jobs: any[]; sources: any[] }>('/api/jobs'),
+  jobsRefresh: () => req<{ ok: boolean; jobs: any[]; sources: any[] }>('/api/jobs/refresh', { method: 'POST' }),
   oauthStart: (provider: 'google'|'linkedin') => req<{ url: string }>(`/api/auth/${provider}`, { method: 'GET' }),
   oauthLink: (provider: 'google'|'linkedin') => req<{ url: string }>(`/api/auth/link`, { method: 'POST', body: JSON.stringify({ provider }) }),
   oauthUnlink: (provider: 'google'|'linkedin') => req<{ ok: boolean }>(`/api/auth/unlink`, { method: 'POST', body: JSON.stringify({ provider }) }),

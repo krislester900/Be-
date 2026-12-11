@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openDb, uid, hashPassword, verifyPassword, createSession, getSessionUser, deleteSession } from './server/db.mjs';
+import { openDb, uid, hashPassword, verifyPassword, createSession, getSessionUser, deleteSession, replaceJobsForSource, listCompanyJobs } from './server/db.mjs';
+import { fetchAllCompanyJobs } from './server/jobs.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Charge .env a cote de server.mjs (secrets locaux, jamais commites).
@@ -397,6 +398,26 @@ function sourceForCountry(countryCode) {
   return { countryCode: cc || 'GLOBAL', ...(map[cc] || def), isDefault: !map[cc] };
 }
 
+/* ---------- OFFRES ENTREPRISES (sites carrières officiels) ---------- */
+let lastJobsSummary = [];
+let jobsRefreshInFlight = null;
+async function refreshCompanyJobs() {
+  if (jobsRefreshInFlight) return jobsRefreshInFlight;
+  jobsRefreshInFlight = (async () => {
+    const results = await fetchAllCompanyJobs();
+    const summary = [];
+    for (const r of results) {
+      if (!r.error) {
+        try { replaceJobsForSource(db, r.source, r.rows); } catch (e) { r.error = String(e?.message || e); }
+      }
+      summary.push({ source: r.source, company: r.company, count: r.error ? 0 : r.count, error: r.error || null });
+    }
+    lastJobsSummary = summary;
+    return summary;
+  })();
+  try { return await jobsRefreshInFlight; } finally { jobsRefreshInFlight = null; }
+}
+
 async function handleSources(req, res) {
   const u = new URL(req.url, `http://${req.headers.host||'localhost'}`);
   const lat = Number(u.searchParams.get('lat'));
@@ -444,7 +465,7 @@ function systemPrompt(profile, goals, applications) {
   const resteApresCharges = resteApresTransport - totalCharges;
   const resteApresEpargne = resteApresCharges - budget.epargneVisee;
   return `Tu es CapHorizon, un conseiller bienveillant, concret et franc pour les étudiants et chercheurs d'emploi en Côte d'Ivoire.
-Tu aides sur 3 sujets: (1) orientation (filières/métiers/écoles selon la personne, pas seulement les notes), (2) recherche d'emploi en Côte d'Ivoire (offres adaptées via les sites ivoiriens comme Emploi.ci, candidatures, CV), (3) budget "salaire réel" en FCFA (transport SOTRA/woro-woro/taxi, logement, nourriture, épargne, reste à vivre).
+Tu aides sur 3 sujets: (1) orientation (filières/métiers/écoles selon la personne, pas seulement les notes), (2) recherche d'emploi en Côte d'Ivoire (offres directes des entreprises sur leurs sites carrières, candidatures, CV), (3) budget "salaire réel" en FCFA (transport SOTRA/woro-woro/taxi, logement, nourriture, épargne, reste à vivre).
 Règles:
 - Réponds en français, de façon claire et structurée (listes courtes, étapes concrètes).
 - Tous les montants sont en FCFA ; le contexte est la Côte d'Ivoire (Abidjan et grandes villes, communes, secteur formel et informel).
@@ -524,6 +545,16 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'PUT' && url === '/api/state') return await handlePutState(req, res);
     if (req.method === 'POST' && url === '/api/feedback') return await handleFeedback(req, res);
     if (req.method === 'GET' && url.startsWith('/api/sources')) return await handleSources(req, res);
+    // Offres directes des entreprises (sites carrières officiels)
+    if (req.method === 'GET' && url === '/api/jobs') {
+      let jobs = listCompanyJobs(db);
+      if (jobs.length === 0) { await refreshCompanyJobs().catch(() => {}); jobs = listCompanyJobs(db); }
+      return json(res, 200, { ok: true, jobs, sources: lastJobsSummary });
+    }
+    if (req.method === 'POST' && url === '/api/jobs/refresh') {
+      const summary = await refreshCompanyJobs();
+      return json(res, 200, { ok: true, jobs: listCompanyJobs(db), sources: summary });
+    }
     // OAuth routes
     if (req.method === 'GET' && url === '/api/auth/google') return await handleGoogleAuth(req, res);
     if (req.method === 'GET' && url.startsWith('/api/auth/google/callback')) return await handleGoogleCallback(req, res);
@@ -543,4 +574,6 @@ server.listen(PORT, HOST, () => {
   console.log(`CapHorizon server running at http://${HOST}:${PORT}`);
   console.log(`Gemini key: ${GEMINI_API_KEY ? 'configurée' : 'MANQUANTE (GEMINI_API_KEY)'}`);
   console.log(`DB: ${path.join(DATA_DIR, 'caphorizon.db')}`);
+  // Rafraîchir les offres des entreprises en arrière-plan au démarrage.
+  refreshCompanyJobs().then(s => console.log('Offres entreprises:', JSON.stringify(s))).catch(e => console.log('Offres entreprises: erreur', e?.message));
 });

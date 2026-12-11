@@ -57,6 +57,19 @@ export function openDb(dataDir) {
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+    CREATE TABLE IF NOT EXISTS company_jobs (
+      id TEXT PRIMARY KEY,
+      company TEXT NOT NULL,
+      title TEXT NOT NULL,
+      location TEXT DEFAULT '',
+      contract TEXT DEFAULT '',
+      url TEXT NOT NULL,
+      description TEXT DEFAULT '',
+      posted_at TEXT DEFAULT '',
+      source TEXT NOT NULL DEFAULT '',
+      fetched_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_jobs_company ON company_jobs(company);
   `);
   return db;
 }
@@ -100,4 +113,32 @@ export function getSessionUser(db, token) {
 
 export function deleteSession(db, token) {
   if (token) db.prepare('DELETE FROM sessions WHERE token=?').run(token);
+}
+
+// --- Offres récupérées directement sur les sites carrières des entreprises ---
+export function replaceJobsForSource(db, source, rows) {
+  const now = new Date().toISOString();
+  const ins = db.prepare(`INSERT OR REPLACE INTO company_jobs
+    (id, company, title, location, contract, url, description, posted_at, source, fetched_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?)`);
+  db.exec('BEGIN');
+  try {
+    db.prepare('DELETE FROM company_jobs WHERE source=?').run(source);
+    for (const r of rows) {
+      ins.run(r.id, r.company, r.title, r.location || '', r.contract || '', r.url, r.description || '', r.postedAt || '', source, now);
+    }
+    db.exec('COMMIT');
+  } catch (e) {
+    try { db.exec('ROLLBACK'); } catch {}
+    throw e;
+  }
+  return rows.length;
+}
+
+export function listCompanyJobs(db) {
+  return db.prepare('SELECT id, company, title, location, contract, url, description, posted_at, source, fetched_at FROM company_jobs ORDER BY company ASC, title ASC').all()
+    .map(r => ({
+      id: r.id, company: r.company, title: r.title, location: r.location, contract: r.contract,
+      url: r.url, description: r.description, postedAt: r.posted_at, source: r.source, fetchedAt: r.fetched_at,
+    }));
 }

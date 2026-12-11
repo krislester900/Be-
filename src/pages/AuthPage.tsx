@@ -91,11 +91,6 @@ export default function AuthPage() {
       </div>
 
       <section className="nb-card" style={{padding:24}}>
-        <div style={{display:'flex', gap:8, marginBottom:18}}>
-          <button className={`nb-btn ${mode==='login'?'primary':''}`} onClick={()=>setMode('login')} type="button">Se connecter</button>
-          <button className={`nb-btn ${mode==='register'?'primary':''}`} onClick={()=>setMode('register')} type="button">Créer un compte</button>
-        </div>
-
         <form onSubmit={submit} style={{display:'flex', flexDirection:'column', gap:12}}>
           {mode === 'register' && (
             <div className="field">
@@ -118,6 +113,12 @@ export default function AuthPage() {
             </button>
             <span style={{fontSize:12, color:'#434657'}}>Gratuit. Tes données restent privées.</span>
           </div>
+          <p style={{fontSize:13, color:'#434657', margin:'2px 0 0'}}>
+            {mode === 'login' ? 'Pas encore de compte ?' : 'Déjà un compte ?'}{' '}
+            <button type="button" className="nb-btn ghost" style={{padding:0, minHeight:0, boxShadow:'none', color:'#0047FF', textDecoration:'underline', fontWeight:700}} onClick={()=>{ setErr(''); setMode(mode === 'login' ? 'register' : 'login'); }}>
+              {mode === 'login' ? 'Créer un compte' : 'Se connecter'}
+            </button>
+          </p>
         </form>
 
         <div style={{marginTop:16, paddingTop:16, borderTop:'1px solid #E8E6DF'}}>

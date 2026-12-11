@@ -248,3 +248,120 @@ export function googleMapsUrl(name: string, city?: string) {
 export function whatsappShareUrl(text: string) {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
+
+// --- Entreprises ivoiriennes connectées : offres récupérées sur LEUR site
+// officiel (flux automatisé) ou lien direct vers leur page carrières. ---
+export interface CICompany {
+  name: string;
+  sectorId: string;
+  careersUrl: string;
+  mode: 'flux' | 'lien-direct';
+  note: string;
+}
+
+export const CI_COMPANIES: CICompany[] = [
+  {
+    name: 'Wave',
+    sectorId: 'telecom-tech',
+    careersUrl: 'https://www.wave.com/en/careers/',
+    mode: 'flux',
+    note: 'Offres récupérées automatiquement depuis le site carrières Wave (postes Abidjan & Bouaké).',
+  },
+  {
+    name: 'MTN Côte d’Ivoire',
+    sectorId: 'telecom-tech',
+    careersUrl: 'https://www.mtn.ci/careers/',
+    mode: 'lien-direct',
+    note: 'Portail carrières officiel MTN CI (offres « Y’ello » à Abidjan).',
+  },
+  {
+    name: 'Orange Côte d’Ivoire',
+    sectorId: 'telecom-tech',
+    careersUrl: 'https://orange.jobs/gb/en/africa-middle-east/cote-ivoire',
+    mode: 'lien-direct',
+    note: 'Portail Orange Jobs filtré sur la Côte d’Ivoire (stages et emplois).',
+  },
+  {
+    name: 'Société Générale Côte d’Ivoire',
+    sectorId: 'banque-finance',
+    careersUrl: 'https://careers.societegenerale.com/rechercher',
+    mode: 'lien-direct',
+    note: 'Portail carrières officiel Société Générale (banque & services, Abidjan/Korhogo…).',
+  },
+];
+
+export interface JobOffer {
+  id: string;
+  company: string;
+  title: string;
+  location: string;
+  contract: string;
+  url: string;
+  description: string;
+  postedAt: string;
+  source: string;
+  fetchedAt: string;
+}
+
+/**
+ * Match d'une OFFRE réelle (site de l'entreprise) avec le profil/péférences :
+ * titre vs poste cible & compétences (50), lieu vs ville souhaitée (25),
+ * contrat vs préférence (15), entreprise/secteur (10).
+ */
+export function computeJobMatch(job: JobOffer, profile: Profile, prefs: JobMatchPrefs, queryRole: string): { total: number; reasons: string[] } {
+  const reasons: string[] = [];
+  const hay = stripAccents(`${job.title} ${job.company} ${job.description || ''}`);
+  const roleText = `${queryRole || ''} ${profile.targetRole || ''}`.trim();
+  let score = 0;
+
+  const roleTokens = [...new Set(tokens(roleText))];
+  const titleHay = stripAccents(job.title);
+  const roleHits = roleTokens.filter(t => titleHay.includes(t));
+  if (roleTokens.length > 0) {
+    score += Math.round(30 * (roleHits.length / roleTokens.length));
+    if (roleHits.length > 0) reasons.push(`Titre proche de ton poste cible (${roleHits.slice(0, 3).join(', ')}).`);
+  } else {
+    score += 10;
+  }
+  const skillTokens = [...new Set(tokens((profile.skills || []).join(' ')))];
+  const skillHits = skillTokens.filter(t => hay.includes(t));
+  if (skillTokens.length > 0 && skillHits.length > 0) {
+    score += Math.min(20, skillHits.length * 5);
+    reasons.push(`Compétence(s) citée(s) dans l’offre : ${skillHits.slice(0, 3).join(', ')}.`);
+  }
+
+  const wish = prefs.cityWish.trim() || profile.city || '';
+  if (wish) {
+    const wishTokens = tokens(wish.replace(/\(.*\)/, ''));
+    if (wishTokens.some(t => stripAccents(job.location).includes(t))) {
+      score += 25;
+      reasons.push(`Lieu conforme à ta zone souhaitée (${job.location}).`);
+    } else if (/abidjan|bouak/i.test(stripAccents(job.location)) && /abidjan|bouak/i.test(stripAccents(wish))) {
+      score += 12;
+    }
+  } else {
+    score += 10;
+  }
+
+  if (prefs.contract !== 'Tous') {
+    if (job.contract && job.contract === prefs.contract) {
+      score += 15;
+      reasons.push(`Contrat recherché : ${job.contract}.`);
+    } else if (!job.contract) {
+      score += 6;
+    }
+  } else {
+    score += 8;
+  }
+
+  const company = CI_COMPANIES.find(c => stripAccents(c.name) === stripAccents(job.company) || stripAccents(job.company).includes(stripAccents(c.name).split(' ')[0]));
+  if (company && prefs.sectorId && company.sectorId === prefs.sectorId) {
+    score += 10;
+    reasons.push(`Secteur que tu vises (${CI_SECTORS.find(s => s.id === company.sectorId)?.label}).`);
+  } else if (company) {
+    score += 4;
+  }
+
+  if (reasons.length === 0) reasons.push('Classée selon la distance entre l’offre et ton profil.');
+  return { total: Math.max(0, Math.min(100, score)), reasons: reasons.slice(0, 3) };
+}

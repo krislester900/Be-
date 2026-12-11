@@ -20,8 +20,12 @@ CapHorizon adapte ce principe **aux Ivoiriens**, puis étendra à d’autres pay
    type de lieu 10), avec l’**explication** « Pourquoi ce match ? ».
 4. **Fiche entreprise** : adresse, téléphone, site (infos publiques OSM),
    itinéraire Google Maps, ajout au suivi, sauvegarde, partage WhatsApp.
-5. **Offres réelles ivoiriennes** : boutons vers Emploi.ci, LinkedIn Jobs (CI)
-   et Google avec tes critères déjà remplis. Aucune offre n’est inventée.
+5. **Offres directes des entreprises** : CapHorizon récupère les offres sur les
+   **sites carrières officiels** des entreprises (parsage de flux publics type
+   Greenhouse, ex. Wave ; puis boutons « Postuler » vers le site de
+   l’entreprise). Aucun renvoi vers des sites concurrents (Emploi.ci, LinkedIn…)
+   pour les offres : les entreprises sans flux exploitable ouvrent leur propre
+   espace recrutement (MTN CI, Orange CI, Société Générale CI…).
 6. **Alertes de recherche CI** sauvegardées sur l’appareil, relançables en 1 clic.
 7. **Salaire réel en FCFA** : transport (SOTRA, woro-woro, taxi), logement,
    nourriture, épargne → reste à vivre.
@@ -29,6 +33,7 @@ CapHorizon adapte ce principe **aux Ivoiriens**, puis étendra à d’autres pay
 ## Règles de données
 
 - Aucune fausse offre, aucun faux salaire : zone par défaut Abidjan, devise FCFA.
+- Agrégateur côté serveur : `server/jobs.mjs` (sources vérifiées), cache SQLite `company_jobs`, endpoints `GET /api/jobs` et `POST /api/jobs/refresh`.
 - Le score ne garantit ni une offre ouverte ni une réponse ; il aide à prioriser.
 - Les préférences (contrat/secteur/mode) classent les fiches et construisent
   les liens d’offres externes ; elles ne filtrent pas les entreprises OSM.
