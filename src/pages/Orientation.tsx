@@ -127,9 +127,10 @@ export default function Orientation({ profile }: { profile: Profile }) {
           <h2 className="section-title">Orientation & écoles</h2>
           <p className="section-sub">Des pistes adaptées à <strong>toi</strong> (goûts, aptitudes, but) — pas seulement aux notes. Et des établissements réels autour de toi.</p>
         </div>
-        <span style={{display:'flex', gap:8, flexWrap:'wrap'}}>
+        <div className="head-actions">
           <NavLink to="/lycee" className="nb-btn"><span className="material-symbols-outlined" style={{fontSize:18}}>school</span>Espace Lycéen</NavLink>
-          <button className="nb-btn yellow" onClick={()=>{ setShow(true); document.getElementById('pistes-recommandees')?.scrollIntoView({behavior:'smooth', block:'start'}); }}><span className="material-symbols-outlined" style={{fontSize:18}}>auto_awesome</span>Voir mes recommandations</button></span>
+          <button className="nb-btn yellow" onClick={()=>{ setShow(true); document.getElementById('pistes-recommandees')?.scrollIntoView({behavior:'smooth', block:'start'}); }}><span className="material-symbols-outlined" style={{fontSize:18}}>auto_awesome</span>Voir mes recommandations</button>
+        </div>
       </div>
 
       <div className="two-col">
@@ -187,11 +188,13 @@ export default function Orientation({ profile }: { profile: Profile }) {
         <MapView center={[center.lng, center.lat]} zoom={radiusKm <= 3 ? 13.5 : radiusKm <= 8 ? 12 : 11} markers={markers} selectedId={selectedId} onSelect={setSelectedId} radiusKm={radiusKm} height={360} />
 
         <div style={{padding:16, borderTop:'2px solid #111', background:'#FAF9F5'}}>
-          <div style={{display:'flex', gap:8, flexWrap:'wrap', alignItems:'center', marginBottom:12}}>
-            <input className="nb-input" style={{maxWidth:260}} value={form.city} onChange={e=>setForm(f=>({...f, city:e.target.value}))} placeholder="Ta ville (ex. Abidjan, Lyon...)" onKeyDown={e=>{ if(e.key==='Enter'){ e.preventDefault(); searchCity(); } }} />
-            <button type="button" className="nb-btn" onClick={searchCity}>Centrer sur la ville</button>
-            <button type="button" className="nb-btn mint" onClick={locateMe}><span className="material-symbols-outlined" style={{fontSize:18}}>my_location</span>Autour de moi</button>
-            <button type="button" className="nb-btn primary" onClick={loadPlaces} disabled={loading}><span className="material-symbols-outlined" style={{fontSize:18}}>search</span>{loading ? 'Chargement...' : 'Afficher les établissements'}</button>
+          <div style={{display:'flex', gap:8, flexWrap:'wrap', alignItems:'center', marginBottom:10}}>
+            <input className="nb-input" style={{flex:'1 1 200px'}} value={form.city} onChange={e=>setForm(f=>({...f, city:e.target.value}))} placeholder="Ta ville (ex. Abidjan, Lyon...)" onKeyDown={e=>{ if(e.key==='Enter'){ e.preventDefault(); searchCity(); } }} />
+            <div className="head-actions" style={{width:'auto', flex:'1 1 280px'}}>
+              <button type="button" className="nb-btn" onClick={searchCity}>Centrer</button>
+              <button type="button" className="nb-btn mint" onClick={locateMe}><span className="material-symbols-outlined" style={{fontSize:18}}>my_location</span>Autour de moi</button>
+              <button type="button" className="nb-btn primary" onClick={loadPlaces} disabled={loading}><span className="material-symbols-outlined" style={{fontSize:18}}>search</span>{loading ? 'Chargement...' : 'Afficher'}</button>
+            </div>
           </div>
           <div style={{display:'flex', gap:14, flexWrap:'wrap', marginBottom:10, fontSize:13}}>
             <label style={{display:'flex', gap:6, alignItems:'center', fontWeight:600}}><input type="checkbox" checked={showSchools} onChange={e=>setShowSchools(e.target.checked)} /> <span style={{width:10,height:10,borderRadius:2,background:'#2ED4B5',border:'2px solid #111',display:'inline-block'}}></span> Écoles / formation</label>
@@ -200,11 +203,11 @@ export default function Orientation({ profile }: { profile: Profile }) {
           {centerLabel && <p style={{fontSize:12, color:'#434657', margin:'0 0 10px'}}>Zone : <strong>{centerLabel}</strong> · {places.length} établissement(s)</p>}
           {error && <p style={{fontSize:13, color:'#BA1A1A', margin:'0 0 10px'}}>{error}</p>}
 
-          <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(260px, 1fr))', gap:10}}>
+          <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(220px, 1fr))', gap:10}}>
             {places.map(p => (
-              <button key={p.id} onClick={()=>setSelectedId(p.id)} className="nb-card-sm" style={{padding:14, textAlign:'left', boxShadow: selectedId===p.id ? '4px 4px 0 #111' : 'none', background: selectedId===p.id ? '#FFFBE6' : '#fff', cursor:'pointer'}}>
-                <div style={{display:'flex', justifyContent:'space-between', gap:8}}>
-                  <div style={{fontWeight:800, fontSize:14}}>{p.name}</div>
+              <button key={p.id} onClick={()=>setSelectedId(p.id)} className="nb-card-sm" style={{padding:14, textAlign:'left', width:'100%', boxShadow: selectedId===p.id ? '4px 4px 0 #111' : 'none', background: selectedId===p.id ? '#FFFBE6' : '#fff', cursor:'pointer'}}>
+                <div style={{display:'flex', justifyContent:'space-between', gap:8, alignItems:'flex-start', flexWrap:'wrap'}}>
+                  <div style={{fontWeight:800, fontSize:14, minWidth:0, flex:'1 1 140px'}}>{p.name}</div>
                   <span className="nb-tag" style={{background: p.kind==='universite' ? '#F2E8FF' : '#CFF7EC'}}>{p.kind}</span>
                 </div>
                 <div style={{fontSize:12, color:'#434657', marginTop:4}}>{p.category}{p.city ? ` · ${p.city}` : ''}{typeof p.distanceKm==='number' ? ` · ${p.distanceKm} km` : ''}</div>

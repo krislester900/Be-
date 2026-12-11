@@ -45,21 +45,23 @@ export default function LyceeNotesPage({ profile, onProfileChange }: { profile: 
           </div>
         </div>
 
-        <form onSubmit={addMatiere} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 18, alignItems: 'flex-end' }}>
-          <div style={{ flex: '1 1 200px' }}>
+        <form onSubmit={addMatiere} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 18, alignItems: 'flex-end' }}>
+          <div style={{ flex: '1 1 220px', minWidth: 0 }}>
             <label className="nb-label">Nouvelle matière</label>
             <input className="nb-input" value={newMatiere} onChange={e => setNewMatiere(e.target.value)} placeholder="Ex. Mathématiques" />
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+            <div className="mob-scroll-chips" style={{ marginTop: 8 }}>
               {MATIERES.slice(0, 6).map(m => (
                 <button key={m} type="button" className="nb-chip" style={{ cursor: 'pointer', background: newMatiere === m ? '#FFD600' : '#fff' }} onClick={() => setNewMatiere(m)}>{m}</button>
               ))}
             </div>
           </div>
-          <div style={{ width: 110 }}>
-            <label className="nb-label">Coefficient</label>
-            <input className="nb-input" type="number" min={1} max={10} value={newCoef} onChange={e => setNewCoef(Number(e.target.value))} />
+          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flex: '0 1 auto' }}>
+            <div style={{ width: 96 }}>
+              <label className="nb-label">Coef.</label>
+              <input className="nb-input" type="number" min={1} max={10} value={newCoef} onChange={e => setNewCoef(Number(e.target.value))} />
+            </div>
+            <button type="submit" className="nb-btn primary" style={{ padding: '10px 14px' }}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>add</span>Ajouter</button>
           </div>
-          <button type="submit" className="nb-btn primary" style={{ padding: '10px 14px' }}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>add</span>Ajouter</button>
         </form>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 16 }}>
@@ -67,21 +69,25 @@ export default function LyceeNotesPage({ profile, onProfileChange }: { profile: 
             const moy = moyenneSujet(m);
             return (
               <div key={m.id} className="nb-card-sm" style={{ padding: 14, boxShadow: 'none', background: '#FAF9F5' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
-                  <strong style={{ fontSize: 15 }}>{m.matiere} <span style={{ fontSize: 12, color: '#434657', fontWeight: 600 }}>coef. {m.coefficient}</span></strong>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <strong style={{ fontSize: 15, minWidth: 0 }}>{m.matiere} <span style={{ fontSize: 12, color: '#434657', fontWeight: 600 }}>coef. {m.coefficient}</span></strong>
                   <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                     <span className="nb-tag" style={{ background: moy !== null && moy >= 12 ? '#CFF7EC' : moy !== null && moy < 10 ? '#FFE1E1' : '#fff' }}>{moy === null ? 'pas de note' : `${fmtNote(moy)}/20`}</span>
                     <button type="button" className="nb-btn ghost" style={{ padding: '4px 6px', color: '#BA1A1A' }} aria-label={`Supprimer ${m.matiere}`} onClick={() => patch({ matieres: data.matieres.filter(x => x.id !== m.id) })}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>delete</span></button>
                   </span>
                 </div>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10, alignItems: 'center' }}>
-                  {m.valeurs.map((v, i) => (
-                    <span key={i} className="nb-chip" style={{ background: '#fff' }}>
-                      {fmtNote(v)}
-                      <button type="button" aria-label={`Retirer la note ${fmtNote(v)}`} style={{ border: 0, background: 'none', cursor: 'pointer', fontWeight: 800, padding: 0 }} onClick={() => patch({ matieres: data.matieres.map(x => x.id === m.id ? { ...x, valeurs: x.valeurs.filter((_, j) => j !== i) } : x) })}>×</button>
-                    </span>
-                  ))}
-                  <input className="nb-input" style={{ width: 86, padding: '7px 10px' }} type="number" min={0} max={20} step="0.25" inputMode="decimal" placeholder="/20" value={noteInputs[m.id] || ''} onChange={e => setNoteInputs(prev => ({ ...prev, [m.id]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addNote(m.id); } }} aria-label={`Ajouter une note en ${m.matiere}`} />
+                {m.valeurs.length > 0 && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10, alignItems: 'center' }}>
+                    {m.valeurs.map((v, i) => (
+                      <span key={i} className="nb-chip" style={{ background: '#fff' }}>
+                        {fmtNote(v)}
+                        <button type="button" aria-label={`Retirer la note ${fmtNote(v)}`} style={{ border: 0, background: 'none', cursor: 'pointer', fontWeight: 800, padding: 0 }} onClick={() => patch({ matieres: data.matieres.map(x => x.id === m.id ? { ...x, valeurs: x.valeurs.filter((_, j) => j !== i) } : x) })}>×</button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' }}>
+                  <input className="nb-input" style={{ width: 96, padding: '7px 10px' }} type="number" min={0} max={20} step="0.25" inputMode="decimal" placeholder="Note /20" value={noteInputs[m.id] || ''} onChange={e => setNoteInputs(prev => ({ ...prev, [m.id]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addNote(m.id); } }} aria-label={`Ajouter une note en ${m.matiere}`} />
                   <button type="button" className="nb-btn" style={{ padding: '7px 12px' }} onClick={() => addNote(m.id)}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>add</span>Note</button>
                 </div>
               </div>

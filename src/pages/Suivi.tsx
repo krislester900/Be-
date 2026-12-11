@@ -45,7 +45,7 @@ export default function Suivi({ goals, applications, onGoalsChange, onApplicatio
         </div>
       </div>
 
-      <div className="stat-row" style={{gridTemplateColumns:'repeat(3, minmax(0,1fr))'}}>
+      <div className="stat-row stat-row-3" style={{gridTemplateColumns:'repeat(3, minmax(0,1fr))'}}>
         <div className="nb-card stat-card">
           <div className="stat-label">Progression globale</div>
           <div className="stat-value">{pct}%</div>
@@ -64,7 +64,7 @@ export default function Suivi({ goals, applications, onGoalsChange, onApplicatio
         </div>
       </div>
 
-      <div style={{display:'flex', gap:8, flexWrap:'wrap'}}>
+      <div className="mob-tabs">
         <button className={`nb-btn ${tab==='objectifs'?'primary':''}`} onClick={()=>setTab('objectifs')}>Objectifs</button>
         <button className={`nb-btn ${tab==='candidatures'?'primary':''}`} onClick={()=>setTab('candidatures')}>Candidatures</button>
       </div>
@@ -75,17 +75,17 @@ export default function Suivi({ goals, applications, onGoalsChange, onApplicatio
             <h3 style={{margin:'0 0 12px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:20, fontWeight:700}}>Mes objectifs</h3>
             <div style={{display:'flex', flexDirection:'column', gap:10}}>
               {goals.map(g => (
-                <div key={g.id} className="nb-card-sm" style={{padding:14, boxShadow:'none', display:'flex', gap:12, alignItems:'flex-start', justifyContent:'space-between'}}>
-                  <div style={{display:'flex', gap:12, alignItems:'flex-start'}}>
+                <div key={g.id} className="nb-card-sm" style={{padding:14, boxShadow:'none', display:'flex', gap:10, alignItems:'flex-start', justifyContent:'space-between', flexWrap:'wrap'}}>
+                  <div style={{display:'flex', gap:10, alignItems:'flex-start', flex:'1 1 200px', minWidth:0}}>
                     <button onClick={()=>toggleGoal(g.id)} className="icon-btn" style={{width:36, height:36, boxShadow:'none', flexShrink:0}} aria-label="Changer le statut">
                       <span className="material-symbols-outlined" style={{fontSize:20}}>{g.status==='done' ? 'check_circle' : g.status==='doing' ? 'pending' : 'radio_button_unchecked'}</span>
                     </button>
-                    <div>
+                    <div style={{minWidth:0}}>
                       <div style={{fontWeight:700, fontSize:14, textDecoration: g.status==='done' ? 'line-through' : 'none', color: g.status==='done' ? '#666' : '#111'}}>{g.title}</div>
                       <div style={{fontSize:12, color:'#434657', marginTop:4}}>{g.category} · échéance {g.due || '—'}</div>
                     </div>
                   </div>
-                  <div style={{display:'flex', gap:8, alignItems:'center'}}>
+                  <div style={{display:'flex', gap:8, alignItems:'center', flexShrink:0}}>
                     <span className="nb-tag" style={{background: statusColor[g.status]}}>{statusLabel[g.status]}</span>
                     <button className="nb-btn ghost" style={{padding:'4px 8px', color:'#BA1A1A'}} onClick={()=>removeGoal(g.id)} aria-label="Supprimer"><span className="material-symbols-outlined" style={{fontSize:18}}>delete</span></button>
                   </div>

@@ -121,7 +121,7 @@ export default function ProfilePage({ profile, onChange }: { profile: Profile; o
       {/* Photo + personnalisation + complétude */}
       <section className="nb-card" style={{ padding: 20 }}>
         <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-          <div style={{ textAlign: 'center' }}>
+          <div style={{ textAlign: 'center', flex: '1 1 200px' }}>
             <UserAvatar profile={form} user={user} size={96} />
             <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 10, flexWrap: 'wrap' }}>
               <button type="button" className="nb-btn primary" style={{ padding: '8px 12px' }} onClick={() => fileRef.current?.click()}>
@@ -137,7 +137,7 @@ export default function ProfilePage({ profile, onChange }: { profile: Profile; o
             {photoError && <p style={{ color: '#BA1A1A', fontSize: 13, fontWeight: 600, margin: '8px 0 0' }}>{photoError}</p>}
             <div style={{ marginTop: 12 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: '#434657', marginBottom: 6 }}>Ta couleur (initiales et anneau de la photo)</div>
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+              <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
                 {AVATAR_COLORS.map(c => {
                   const sel = form.avatarColor === c.hex;
                   return (
@@ -153,7 +153,7 @@ export default function ProfilePage({ profile, onChange }: { profile: Profile; o
               </div>
             </div>
           </div>
-          <div style={{ flex: '1 1 280px', minWidth: 240 }}>
+          <div style={{ flex: '2 1 280px', minWidth: 0 }}>
             <div style={{ fontFamily: '"Wix Madefor Display",sans-serif', fontSize: 22, fontWeight: 800, lineHeight: 1.15 }}>{fullName}</div>
             <div style={{ color: '#434657', fontSize: 14, marginTop: 4 }}>{form.headline || form.targetRole || 'Ajoute ton titre / accroche dans l’onglet Profil'}</div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 700, marginTop: 16, marginBottom: 6 }}>
@@ -163,7 +163,7 @@ export default function ProfilePage({ profile, onChange }: { profile: Profile; o
             <p style={{ fontSize: 13, color: '#434657', margin: '8px 0 0', lineHeight: '19px' }}>
               {missing.length === 0 ? 'Profil complet : tes matches et ton CV seront au top.' : `Pour aller plus loin, ajoute : ${missing.join(', ')}.`}
             </p>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+            <div className="head-actions" style={{ marginTop: 12 }}>
               <NavLink to="/cv" className="nb-btn" style={{ padding: '8px 12px' }}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>description</span>Mon CV</NavLink>
               <NavLink to="/lycee" className="nb-btn" style={{ padding: '8px 12px' }}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>school</span>Espace Lycéen</NavLink>
               <NavLink to="/emploi" className="nb-btn yellow" style={{ padding: '8px 12px' }}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>work</span>Jobs Matches</NavLink>
@@ -174,7 +174,7 @@ export default function ProfilePage({ profile, onChange }: { profile: Profile; o
       </section>
 
       {/* Onglets parallèles : l'essentiel, sans noyer */}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} role="tablist" aria-label="Sections du profil">
+      <div className="mob-tabs" role="tablist" aria-label="Sections du profil">
         {tabBtn('profil', 'Profil', 'person')}
         {tabBtn('budget', 'Budget', 'account_balance_wallet')}
         {tabBtn('comptes', 'Comptes', 'link')}
@@ -249,8 +249,8 @@ export default function ProfilePage({ profile, onChange }: { profile: Profile; o
                 ))}
                 {form.skills.length === 0 && <span style={{ color: '#434657', fontSize: 14 }}>Aucune compétence pour l’instant.</span>}
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input className="nb-input" value={skillInput} onChange={e => setSkillInput(e.target.value)} placeholder="Ajouter une compétence (ex. React)" onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addSkill(); } }} />
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <input className="nb-input" style={{ flex: '1 1 200px' }} value={skillInput} onChange={e => setSkillInput(e.target.value)} placeholder="Ajouter une compétence (ex. React)" onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addSkill(); } }} />
                 <button type="button" className="nb-btn" onClick={addSkill}>Ajouter</button>
               </div>
               <div className="field" style={{ marginTop: 16, marginBottom: 0 }}>

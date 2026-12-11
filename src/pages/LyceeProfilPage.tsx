@@ -114,8 +114,8 @@ export default function LyceeProfilPage({ profile, onProfileChange, onAddGoal }:
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {pistes.map(({ piste, niveau, raisons }) => (
             <article key={piste.id} className="nb-card-sm" style={{ padding: 14, boxShadow: 'none', background: '#fff' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
-                <strong style={{ fontSize: 15 }}>{piste.titre}</strong>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                <strong style={{ fontSize: 15, minWidth: 0, flex: '1 1 180px' }}>{piste.titre}</strong>
                 <span className="nb-tag" style={{ background: niveau === 'Très adapté à toi' ? '#CFF7EC' : niveau === 'Dans ta zone' ? '#FFD600' : '#fff', whiteSpace: 'nowrap' }}>{niveau}</span>
               </div>
               <p style={{ margin: '6px 0 0', fontSize: 13, color: '#333', lineHeight: '19px' }}>{piste.pourQuoi}</p>

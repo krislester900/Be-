@@ -75,6 +75,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
   const [jobCompanyFilter, setJobCompanyFilter] = useState('');
   const [savedOffers, setSavedOffers] = useState<JobOffer[]>(() => loadJSON(SAVED_OFFERS_KEY, []));
   useEffect(() => { saveJSON(SAVED_OFFERS_KEY, savedOffers); }, [savedOffers]);
+  const [mobileTab, setMobileTab] = useState<'carte' | 'offres' | 'outils'>('carte');
 
   // budget calc en FCFA (aucune valeur fictive)
   const [salary, setSalary] = useState(profile.targetSalary || 0);
@@ -113,7 +114,8 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
   useEffect(() => { loadJobs(false); }, []);
 
   function scrollToOffers() {
-    document.getElementById('offres-directes')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setMobileTab('offres');
+    setTimeout(() => document.getElementById('offres-directes')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 40);
   }
 
   async function refreshSources(lat: number, lng: number) {
@@ -272,16 +274,22 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
         </div>
       </div>
 
+      <div className="mobile-only mob-tabs" role="tablist" aria-label="Sections Emploi mobile">
+        <button type="button" className={`nb-btn ${mobileTab === 'carte' ? 'primary' : ''}`} onClick={() => setMobileTab('carte')}>Carte & Matches</button>
+        <button type="button" className={`nb-btn ${mobileTab === 'offres' ? 'primary' : ''}`} onClick={() => setMobileTab('offres')}>Offres ({scoredJobs.length})</button>
+        <button type="button" className={`nb-btn ${mobileTab === 'outils' ? 'primary' : ''}`} onClick={() => setMobileTab('outils')}>Alertes & Budget</button>
+      </div>
+
       {/* Résumé des préférences + complétude du profil (comme WTTJ, adapté CI) */}
-      <section className="nb-card" style={{padding:20, background:'#FFFBE6'}}>
+      <section className={`nb-card ${mobileTab !== 'carte' ? 'mobile-section-hidden' : ''}`} style={{padding:20, background:'#FFFBE6'}}>
         <div style={{display:'flex', justifyContent:'space-between', gap:16, flexWrap:'wrap', alignItems:'flex-start'}}>
-          <div style={{flex:'1 1 280px'}}>
+          <div style={{flex:'1 1 280px', minWidth:0}}>
             <h3 style={{margin:'0 0 8px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Tes critères de match</h3>
-            <div style={{display:'flex', flexWrap:'wrap', gap:8}}>
+            <div className="mob-scroll-chips">
               {prefsSummary.map(s => <span key={s} className="nb-chip" style={{background:'#fff'}}>{s}</span>)}
             </div>
           </div>
-          <div style={{flex:'1 1 220px', minWidth:220}}>
+          <div style={{flex:'1 1 220px', minWidth:0}}>
             <div style={{display:'flex', justifyContent:'space-between', fontSize:13, fontWeight:700, marginBottom:6}}>
               <span>Profil {completeness.score}% complet</span><span>{completeness.score}%</span>
             </div>
@@ -297,7 +305,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
       </section>
 
       {/* Préférences fines */}
-      <section className="nb-card" style={{padding:20}}>
+      <section className={`nb-card ${mobileTab !== 'carte' ? 'mobile-section-hidden' : ''}`} style={{padding:20}}>
         <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Affiner mes préférences</h3>
         <p style={{margin:'0 0 16px', color:'#434657', fontSize:14}}>Ces choix servent à classer les entreprises et à construire tes recherches d’offres réelles en Côte d’Ivoire. Modifie-les à tout moment : les matches se recalculent.</p>
         <div className="filter-grid" style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:10}}>
@@ -325,7 +333,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
       </section>
 
       <div className="two-col">
-        <section className="nb-card" style={{padding:0, overflow:'hidden'}}>
+        <section className={`nb-card ${mobileTab !== 'carte' ? 'mobile-section-hidden' : ''}`} style={{padding:0, overflow:'hidden'}}>
           <div style={{padding:'14px 16px', borderBottom:'2px solid #111', display:'flex', gap:10, flexWrap:'wrap', alignItems:'center', justifyContent:'space-between', background:'#fff'}}>
             <div>
               <div style={{fontWeight:800, fontFamily:'"Wix Madefor Display",sans-serif'}}>Entreprises réelles autour de toi</div>
@@ -337,7 +345,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
             </div>
           </div>
 
-          <div style={{padding:'12px 16px', borderBottom:'2px solid #111', background:'#FAF9F5', display:'flex', gap:8, flexWrap:'wrap'}}>
+          <div className="mob-scroll-chips" style={{padding:'12px 16px', borderBottom:'2px solid #111', background:'#FAF9F5'}}>
             {CI_QUICK_PLACES.map(place => (
               <button key={place} type="button" className="nb-chip" style={{cursor:'pointer'}} onClick={()=>searchCity(place.replace(/\s*\(.*\)/, ''))}>{place}</button>
             ))}
@@ -421,7 +429,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
 
         <div className="page-grid" style={{gap:16}}>
           {/* Fiche entreprise / lieu sélectionné */}
-          <section className="nb-card" style={{padding:20}}>
+          <section className={`nb-card ${mobileTab !== 'carte' ? 'mobile-section-hidden' : ''}`} style={{padding:20}}>
             <div className="nb-tag" style={{background:'#FFD600', marginBottom:8}}>Fiche entreprise</div>
             <h3 style={{margin:0, fontFamily:'"Wix Madefor Display",sans-serif', fontSize:20, fontWeight:700}}>{selected ? selected.name : 'Aucune entreprise sélectionnée'}</h3>
             <p style={{margin:'4px 0 0', color:'#434657', fontSize:14}}>
@@ -481,7 +489,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
           </section>
 
           {/* Offres DIRECTES des entreprises : récupérées sur leurs sites carrières officiels */}
-          <section className="nb-card" id="offres-directes" style={{padding:20, scrollMarginTop:90}}>
+          <section className={`nb-card ${mobileTab !== 'offres' ? 'mobile-section-hidden' : ''}`} id="offres-directes" style={{padding:20, scrollMarginTop:90}}>
             <div style={{display:'flex', justifyContent:'space-between', gap:10, alignItems:'flex-start', flexWrap:'wrap'}}>
               <div style={{flex:'1 1 240px'}}>
                 <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Offres directes des entreprises</h3>
@@ -552,15 +560,15 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
           </section>
 
           {/* Entreprises sauvegardées */}
-          <section className="nb-card" style={{padding:20}}>
+          <section className={`nb-card ${mobileTab !== 'outils' ? 'mobile-section-hidden' : ''}`} style={{padding:20}}>
             <h3 style={{margin:'0 0 10px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Mes entreprises sauvegardées {saved.length > 0 && <span className="nb-tag" style={{background:'#FFD600'}}>{saved.length}</span>}</h3>
             {saved.length === 0 ? (
               <p style={{margin:0, fontSize:14, color:'#434657', lineHeight:'21px'}}>Clique sur « Sauver » sur une fiche entreprise pour la retrouver ici, même après avoir changé de ville dans la recherche.</p>
             ) : (
               <div style={{display:'flex', flexDirection:'column', gap:8}}>
                 {saved.map(s => (
-                  <div key={s.id} className="nb-card-sm" style={{padding:12, boxShadow:'none', background:'#FAF9F5', display:'flex', justifyContent:'space-between', gap:10, alignItems:'center'}}>
-                    <span>
+                  <div key={s.id} className="nb-card-sm" style={{padding:12, boxShadow:'none', background:'#FAF9F5', display:'flex', justifyContent:'space-between', gap:10, alignItems:'center', flexWrap:'wrap'}}>
+                    <span style={{minWidth:0, flex:'1 1 180px'}}>
                       <strong style={{fontSize:14}}>★ {s.name}</strong>
                       <span style={{display:'block', fontSize:12, color:'#434657'}}>{s.category}{s.city ? ` · ${s.city}` : ''}</span>
                     </span>
@@ -572,7 +580,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
           </section>
 
           {/* Alertes de recherche */}
-          <section className="nb-card" style={{padding:20}}>
+          <section className={`nb-card ${mobileTab !== 'outils' ? 'mobile-section-hidden' : ''}`} style={{padding:20}}>
             <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Alertes de recherche (CI)</h3>
             <p style={{margin:'0 0 14px', color:'#434657', fontSize:14}}>Enregistre une recherche-type et relance-la en un clic dans les offres directes des entreprises. (Conservées sur cet appareil pour l’instant.)</p>
             <form onSubmit={createAlert}>
@@ -614,7 +622,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
           </section>
 
           {/* Budget réel en FCFA */}
-          <section className="nb-card" style={{padding:20}}>
+          <section className={`nb-card ${mobileTab !== 'outils' ? 'mobile-section-hidden' : ''}`} style={{padding:20}}>
             <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:20, fontWeight:700}}>Conseiller « salaire réel » — FCFA</h3>
             <p style={{margin:'0 0 16px', color:'#434657', fontSize:14}}>Estime ce qu’il te reste vraiment en Côte d’Ivoire (transport SOTRA / woro-woro / taxi, logement, nourriture) et si une offre tient ton objectif d’épargne.</p>
             <div className="field-row">

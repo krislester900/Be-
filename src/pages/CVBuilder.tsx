@@ -13,6 +13,7 @@ export default function CVBuilder({ profile, cvStyle, onProfileChange, onStyleCh
   const [form, setForm] = useState<Profile>(profile);
   const [style, setStyle] = useState<CVStyle>(cvStyle);
   const [saved, setSaved] = useState(false);
+  const [mobileView, setMobileView] = useState<'edit' | 'preview'>('edit');
 
   function set<K extends keyof Profile>(key: K, value: Profile[K]) { setSaved(false); setForm(f => ({ ...f, [key]: value })); }
   function save() { onProfileChange(form); onStyleChange(style); setSaved(true); setTimeout(()=>setSaved(false), 2500); }
@@ -33,7 +34,7 @@ export default function CVBuilder({ profile, cvStyle, onProfileChange, onStyleCh
           <h2 className="section-title">Constructeur de CV</h2>
           <p className="section-sub">Remplis tes infos, choisis un modèle, puis exporte en PDF. Le CV se base sur ton profil.</p>
         </div>
-        <div style={{display:'flex', gap:10, flexWrap:'wrap'}}>
+        <div className="head-actions">
           {saved && <span className="nb-tag" style={{background:'#CFF7EC', alignSelf:'center'}}>Enregistré</span>}
           <button className="nb-btn" onClick={save}><span className="material-symbols-outlined" style={{fontSize:18}}>save</span>Enregistrer</button>
           <button className="nb-btn primary" onClick={() => { save(); setTimeout(() => window.print(), 150); }}>
@@ -42,8 +43,17 @@ export default function CVBuilder({ profile, cvStyle, onProfileChange, onStyleCh
         </div>
       </div>
 
+      <div className="mobile-only mob-tabs" role="tablist" aria-label="Mode CV mobile">
+        <button type="button" className={`nb-btn ${mobileView === 'edit' ? 'primary' : ''}`} onClick={() => setMobileView('edit')}>
+          <span className="material-symbols-outlined" style={{fontSize:18}}>edit</span>Éditer
+        </button>
+        <button type="button" className={`nb-btn ${mobileView === 'preview' ? 'primary' : ''}`} onClick={() => setMobileView('preview')}>
+          <span className="material-symbols-outlined" style={{fontSize:18}}>visibility</span>Aperçu A4
+        </button>
+      </div>
+
       <div className="cv-builder-grid" style={{display:'grid', gridTemplateColumns:'minmax(0, 520px) minmax(0, 1fr)', gap:24, alignItems:'start'}}>
-        <div className="page-grid" style={{gap:16}}>
+        <div className={`page-grid ${mobileView !== 'edit' ? 'cv-mobile-hidden' : ''}`} style={{gap:16}}>
           <section className="nb-card" style={{padding:20}}>
             <h3 style={{margin:'0 0 12px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Modèle & style</h3>
             <div className="field-row">
@@ -142,17 +152,17 @@ export default function CVBuilder({ profile, cvStyle, onProfileChange, onStyleCh
           </section>
         </div>
 
-        <div className="cv-preview-wrap" style={{position:'sticky', top:88}}>
+        <div className={`cv-preview-wrap ${mobileView !== 'preview' ? 'cv-mobile-hidden' : ''}`} style={{position:'sticky', top:88}}>
           <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:10}}>
             <span style={{fontFamily:'"Source Code Pro",monospace', fontSize:11, fontWeight:600, color:'#434657', textTransform:'uppercase', letterSpacing:0.5}}>Aperçu en direct</span>
             <span className="nb-tag" style={{background:'#fff'}}>A4</span>
           </div>
           <div className="cv-paper nb-card" id="cv-preview" style={{background:'#fff', padding:0, overflow:'hidden'}}>
             {/* Header */}
-            <div style={{padding:'28px 28px 20px', borderBottom: template==='moderne' ? `0` : '2px solid #111', background: template==='moderne' ? accent : '#fff', color: template==='moderne' ? '#fff' : '#111', display:'flex', gap:16, alignItems:'center'}}>
+            <div className="cv-head-card" style={{padding:'28px 28px 20px', borderBottom: template==='moderne' ? `0` : '2px solid #111', background: template==='moderne' ? accent : '#fff', color: template==='moderne' ? '#fff' : '#111', display:'flex', gap:16, alignItems:'center'}}>
               {form.avatarUrl && <img src={form.avatarUrl} alt="" style={{width:76, height:76, borderRadius:'50%', objectFit:'cover', border:'2px solid #111', flexShrink:0, background:'#fff'}} />}
               <div style={{minWidth:0}}>
-              <div style={{fontFamily:'"Wix Madefor Display",sans-serif', fontSize:30, fontWeight:800, lineHeight:1.1, letterSpacing:'-0.3px'}}>{fullName}</div>
+              <div className="cv-head-name">{fullName}</div>
               <div style={{fontSize:14, fontWeight:600, marginTop:6, opacity: template==='moderne'?0.95:0.8}}>{form.headline || 'Titre du poste recherché'}</div>
               <div style={{fontSize:12, marginTop:10, opacity: template==='moderne'?0.92:0.75}}>{contact || 'email · téléphone · ville'}</div>
               </div>

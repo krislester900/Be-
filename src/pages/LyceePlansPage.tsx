@@ -43,37 +43,43 @@ export default function LyceePlansPage({ profile, onProfileChange, onAddGoal }: 
       <section className="nb-card" style={{ padding: 20 }}>
         <h3 style={{ margin: '0 0 4px', fontFamily: '"Wix Madefor Display",sans-serif', fontSize: 18, fontWeight: 700 }}>Mes vœux après le BAC</h3>
         <p style={{ margin: '0 0 14px', color: '#434657', fontSize: 14 }}>Les formations qui te font rêver — dans l’ordre. Tu peux en ajouter à tout moment, et les changer aussi.</p>
-        <form onSubmit={addVoeu} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <div style={{ flex: '1 1 220px' }}>
+        <form onSubmit={addVoeu} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <div style={{ flex: '1 1 220px', minWidth: 0 }}>
             <label className="nb-label">Formation souhaitée</label>
             <input className="nb-input" value={voeuTitre} onChange={e => setVoeuTitre(e.target.value)} placeholder="Ex. Licence de Droit (UFHB), BTS informatique…" />
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+            <div className="mob-scroll-chips" style={{ marginTop: 8 }}>
               {['Licence de Droit — UFHB', 'Ingénierie — INP-HB', 'Statistique — ENSA', 'BTS informatique', 'Licence SVT / Agronomie', 'Licence Économie-Gestion'].map(s => (
                 <button key={s} type="button" className="nb-chip" style={{ cursor: 'pointer', background: voeuTitre === s ? '#FFD600' : '#fff' }} onClick={() => setVoeuTitre(s)}>{s}</button>
               ))}
             </div>
           </div>
-          <div style={{ width: 150 }}>
-            <label className="nb-label">Priorité</label>
-            <NbSelect value={voeuPriorite} onChange={setVoeuPriorite} ariaLabel="Priorité du vœu" options={PRIORITES} />
+          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap', flex: '0 1 auto' }}>
+            <div style={{ width: 150 }}>
+              <label className="nb-label">Priorité</label>
+              <NbSelect value={voeuPriorite} onChange={setVoeuPriorite} ariaLabel="Priorité du vœu" options={PRIORITES} />
+            </div>
+            <button type="submit" className="nb-btn primary" style={{ padding: '10px 14px' }}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>add</span>Ajouter</button>
           </div>
-          <button type="submit" className="nb-btn primary" style={{ padding: '10px 14px' }}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>add</span>Ajouter</button>
         </form>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
           {data.voeux.map((v, i) => (
-            <div key={v.id} className="nb-card-sm" style={{ padding: '12px 14px', boxShadow: 'none', background: '#fff', display: 'flex', gap: 10, alignItems: 'center' }}>
-              <span className="nb-tag" style={{ background: '#FFD600' }}>{i + 1}</span>
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <strong style={{ fontSize: 14 }}>{v.titre}</strong>
-                <span style={{ display: 'block', fontSize: 12, color: '#434657' }}>{v.priorite}</span>
-              </span>
-              {onAddGoal && (
-                <button type="button" className="nb-btn yellow" style={{ padding: '7px 10px' }} aria-label={`Ajouter « ${v.titre} » à mes objectifs`} onClick={() => onAddGoal({ id: uid('goal'), title: `Post-BAC : ${v.titre} (${v.priorite})`, category: 'orientation', status: 'todo', due: '' })}>
-                  <span className="material-symbols-outlined" style={{ fontSize: 18 }}>add</span>Objectif
-                </button>
-              )}
-              <button type="button" className="nb-btn ghost" style={{ padding: '6px', color: '#BA1A1A' }} aria-label={`Retirer le vœu ${v.titre}`} onClick={() => patch({ voeux: data.voeux.filter(x => x.id !== v.id) })}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>delete</span></button>
+            <div key={v.id} className="nb-card-sm" style={{ padding: '12px 14px', boxShadow: 'none', background: '#fff', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: '1 1 200px', minWidth: 0 }}>
+                <span className="nb-tag" style={{ background: '#FFD600', flexShrink: 0 }}>{i + 1}</span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <strong style={{ fontSize: 14 }}>{v.titre}</strong>
+                  <span style={{ display: 'block', fontSize: 12, color: '#434657' }}>{v.priorite}</span>
+                </span>
+              </div>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
+                {onAddGoal && (
+                  <button type="button" className="nb-btn yellow" style={{ padding: '7px 10px' }} aria-label={`Ajouter « ${v.titre} » à mes objectifs`} onClick={() => onAddGoal({ id: uid('goal'), title: `Post-BAC : ${v.titre} (${v.priorite})`, category: 'orientation', status: 'todo', due: '' })}>
+                    <span className="material-symbols-outlined" style={{ fontSize: 18 }}>add</span>Objectif
+                  </button>
+                )}
+                <button type="button" className="nb-btn ghost" style={{ padding: '6px', color: '#BA1A1A' }} aria-label={`Retirer le vœu ${v.titre}`} onClick={() => patch({ voeux: data.voeux.filter(x => x.id !== v.id) })}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>delete</span></button>
+              </div>
             </div>
           ))}
           {data.voeux.length === 0 && (

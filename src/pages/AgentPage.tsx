@@ -196,27 +196,6 @@ function buildReply(input: string, profile: Profile, goals: Goal[], applications
     ].join('\n');
   }
 
-  // --- "Tu sais quel est mon niveau / ce que contient mon profil ?" : données réelles ---
-  if (q.match(/niveau scolaire|tu sais.*profil|que sais-tu|connais-tu.*(niveau|profil)|qu'est-ce que tu sais.*(sur moi|de moi)|mes informations|mon profil scolaire|ce que j'ai mis sur mon profil/i)) {
-    const st = lyceeData ? computeStats(lyceeData) : null;
-    const niveau = [lyceeData?.classe, lyceeData?.serie ? `série ${lyceeData.serie}` : ''].filter(Boolean).join(' ') || profile.diploma || null;
-    if (!niveau && !profile.city && !profile.targetRole) {
-      return `Pas encore, ${name} — ton profil ne contient pas encore ton niveau scolaire. Renseigne-le dans « Espace Lycéen » (classe + série) ou dans « Mon profil » (diplôme/niveau), puis repose-moi la question : je te le réciterai aussitôt, avec tes matières fortes et ta moyenne si tu les as ajoutées.`;
-    }
-    return [
-      `Oui, je peux te le dire à partir de ce que tu as mis dans ton espace :`,
-      niveau ? `• Niveau scolaire : ${niveau}` : ``,
-      (lyceeData?.ville || profile.city) ? `• Ville / commune : ${lyceeData?.ville || profile.city}` : ``,
-      lyceeData?.matiereForte ? `• Matière forte déclarée : ${lyceeData.matiereForte}` : ``,
-      lyceeData?.matiereFaible ? `• Matière à travailler : ${lyceeData.matiereFaible}` : ``,
-      st?.moyenneGenerale !== null && st?.moyenneGenerale !== undefined ? `• Moyenne générale (tes notes) : ${fmtNote(st.moyenneGenerale)}/20${st.meilleure ? ` — meilleure matière : ${st.meilleure.matiere} (${fmtNote(st.meilleure.moy)}/20)` : ''}` : ``,
-      profile.targetRole ? `• Objectif : ${profile.targetRole}` : ``,
-      lyceeData?.voeux.length ? `• Vœux après BAC : ${lyceeData.voeux.map(v => v.titre).join(' · ')}` : ``,
-      ``,
-      `C’est exactement ces infos que j’utilise pour tes analyses de notes, ton plan et ton orientation. Besoin que je mette quelque chose à jour ? Dis-moi par exemple « je suis en Première C » et j’enregistre.`,
-    ].filter(Boolean).join('\n');
-  }
-
   if (q.match(/orient|filière|filiere|école|ecole|universit|métier|metier|bac|étude|etude/)) {
     if (lyceeData && (lyceeData.serie || lyceeData.psycho.interets.length || lyceeData.matieres.length)) {
       const top = scorePistes(lyceeData, computeStats(lyceeData)).slice(0, 3);
@@ -396,7 +375,7 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
 
     setLoading(true);
     const ctrl = new AbortController();
-    const fetchTimer = setTimeout(() => ctrl.abort(), 60000);
+    const fetchTimer = setTimeout(() => ctrl.abort(), 45000);
     try {
       const r = await fetch('/api/chat', {
         method: 'POST',
@@ -420,12 +399,12 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
             : (data?.message ? `Mode conseil local (${data.message})` : "Mode conseil local."))
           : "Mode conseil local.";
         const fallback = buildReply(value, profile, goals, applications, lyceeData);
-        setMessages(m => [...m, { id: uid('m'), role: 'agent', text: `${fallback}\n\n—\n*${reason}*` }]);
+        setMessages(m => [...m, { id: uid('m'), role: 'agent', text: `${fallback}\n\n—\n_${reason}_` }]);
       }
     } catch (e) {
       clearTimeout(fetchTimer);
       const fallback = buildReply(value, profile, goals, applications, lyceeData);
-      setMessages(m => [...m, { id: uid('m'), role: 'agent', text: `${fallback}\n\n—\n*${isAdmin ? 'Mode conseil local (serveur IA injoignable).' : 'Mode conseil local.'}*` }]);
+      setMessages(m => [...m, { id: uid('m'), role: 'agent', text: `${fallback}\n\n—\n_Mode conseil local (serveur IA injoignable)._` }]);
     } finally {
       setLoading(false);
     }
@@ -466,7 +445,7 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
           <h2 className="section-title" style={{ fontSize: 22, lineHeight: '28px' }}>Agent CapHorizon</h2>
           <p className="section-sub" style={{ marginTop: 2 }}>Psychologue scolaire & conseiller d’orientation — pose ta question, je réponds directement.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} role="tablist" aria-label="Discussion et paramètres">
+        <div className="mob-tabs" role="tablist" aria-label="Discussion et paramètres">
           {pageTabBtn('discussion', 'Discussion', 'chat')}
           {pageTabBtn('parametres', 'Paramètres', 'settings')}
         </div>
