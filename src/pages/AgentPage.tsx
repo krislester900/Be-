@@ -170,6 +170,30 @@ function buildReply(input: string, profile: Profile, goals: Goal[], applications
     return `${portrait.resume}\n\nTes atouts : ${portrait.atouts.length ? portrait.atouts.join(' · ') : 'à découvrir avec tes réponses et tes notes'}.\n\nPoints de douceur : ${portrait.vigilance.join(' ')}.`;
   }
 
+  // --- Questions précises sur l'école elle-même (réponses directes) ---
+  if (q.match(/pourquoi.*(école|ecole)|comment.*école|à quoi sert|utilité de l'école|but de l'école|role de l'école|rôle de l'école/)) {
+    return [
+      `Bonne question, ${name} — l'école existe pour quatre grandes raisons :`,
+      `• Transmettre les savoirs : lire, écrire, compter, comprendre le monde (sciences, histoire, langues…).`,
+      `• Apprendre à vivre ensemble : respecter les autres, travailler en équipe, écouter.`,
+      `• Préparer ton avenir : développer tes talents pour choisir ensuite une formation et un métier.`,
+      `• Donner les mêmes chances à tous les enfants, quelle que soit leur famille ou leur quartier.`,
+      ``,
+      `C'est pour ça qu'elle est organisée en classes et en séries : petit à petit, tu construis les bases qui ouvriront les filières après le BAC. Tu veux qu'on regarde ce que ton école peut t'apporter, avec tes matières fortes ?`,
+    ].join('\n');
+  }
+  if (q.match(/(ne vais pas|vais pas|manque|manquer|absent).*(école|ecole)|école.*(absent|manquer|raté|rate)|si je sèche| sécher les cours/) || q.includes('pas à l\'école')) {
+    return [
+      `Si tu ne vas pas à l'école, ${name}, voici ce qui se passe concrètement :`,
+      `• Tu manques des cours : les apprentissages s'accumulent et les devoirs/examens deviennent vite plus difficiles.`,
+      `• Tu peux prendre du retard pour le BAC et pour tes projets après le lycée.`,
+      `• L'école et ta famille sont prévenues : des absences répétées finissent par attirer l'attention, car l'école est là pour te protéger et t'aider.`,
+      ``,
+      `Si quelque chose t'empêche d'y aller (santé, transport, peur, harcèlement, problèmes à la maison…), dis-le à un adulte de confiance, un enseignant ou le conseiller d'orientation : on peut trouver une solution ensemble, sans que tu restes seul(e) avec le problème.`,
+      `Qu'est-ce qui te ferait manquer l'école en ce moment ?`,
+    ].join('\n');
+  }
+
   if (q.match(/orient|filière|filiere|école|ecole|universit|métier|metier|bac|étude|etude/)) {
     if (lyceeData && (lyceeData.serie || lyceeData.psycho.interets.length || lyceeData.matieres.length)) {
       const top = scorePistes(lyceeData, computeStats(lyceeData)).slice(0, 3);
@@ -312,9 +336,12 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
     }
 
     setLoading(true);
+    const ctrl = new AbortController();
+    const fetchTimer = setTimeout(() => ctrl.abort(), 45000);
     try {
       const r = await fetch('/api/chat', {
         method: 'POST',
+        signal: ctrl.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messages: nextMessages.map(m => ({ role: m.role, text: m.text })),
@@ -322,6 +349,7 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
           lycee: lyceeData ? buildLyceeSummary(lyceeData) : null,
         }),
       });
+      clearTimeout(fetchTimer);
       const data = await r.json();
       if (data?.reply) {
         setMessages(m => [...m, { id: uid('m'), role: 'agent', text: data.reply }]);
@@ -336,6 +364,7 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
         setMessages(m => [...m, { id: uid('m'), role: 'agent', text: `${fallback}\n\n—\n_${reason}_` }]);
       }
     } catch (e) {
+      clearTimeout(fetchTimer);
       const fallback = buildReply(value, profile, goals, applications, lyceeData);
       setMessages(m => [...m, { id: uid('m'), role: 'agent', text: `${fallback}\n\n—\n_Mode conseil local (serveur IA injoignable)._` }]);
     } finally {

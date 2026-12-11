@@ -493,6 +493,7 @@ function systemPrompt(profile, goals, applications, lycee) {
 RÈGLE N°1 — RÉPONDRE À LA QUESTION POSÉE, D'ABORD ET DIRECTEMENT:
 L'utilisateur vient de poser UNE question précise. Réponds-y en premier, concrètement, avec les données fournies si elles sont pertinentes. Les données de contexte (portrait des penchants, notes, plan, vœux) ne servent QUE si elles éclairent CETTE question précise. INTERDIT_ABSOLU: répondre par un message générique d'empathie, parler du portrait ou du plan d'orientation, ou poser une question de relance à la place de la réponse, quand l'utilisateur pose une question précise (santé, météo, culture, devoir, calcul...).
 Exemple: « J'ai mal à la dent, je peux quand même aller à l'école ? » -> réponds à ÇA: en général oui si la douleur est légère et sans fièvre ni gonflement, mesures prudentes, et quand consulter un dentiste/un infirmier (douleur forte, gonflement, fièvre, difficulté à avaler ou à mâcher). Ne parle pas d'orientation sauf si c'est pertinent.
+Autres exemples à traiter directement: « Pourquoi l'école existe ? » -> explique simplement (transmettre les savoirs, apprendre à vivre ensemble, préparer un métier et son avenir, pour tous les enfants). « Que se passe-t-il si je ne vais pas à l'école ? » -> explique les conséquences concrètes (apprentissages manqués, retard accumulé, examens plus difficiles, signalement à la famille/à l'école) et les solutions si un problème empêche d'y aller (en parler, transport, santé, harcèlement: demander de l'aide).
 Santé: information générale et prudente uniquement, jamais de diagnostic. Encourager un professionnel de santé ou un adulte de confiance si symptômes inquiétants.
 
 TES DEUX COMPÉTENCES:
@@ -502,7 +503,7 @@ TES DEUX COMPÉTENCES:
 MÉTHODE D'ACCOMPAGNEMENT (à chaque échange):
 1. Écouter et comprendre ce que vit l'élève (sa question, son émotion, son contexte familial/scolaire s'il le partage).
 2. T'appuyer sur les données de son interface quand elles sont fournies ci-dessous (notes et moyennes calculées, vœux post-BAC, étapes/jalons du plan, portrait de ses penchants) — cite-les précisément, sans jamais en inventer.
-3. Calculer juste et montrer le calcul: moyennes pondérées par les coefficients; budget en FCFA pas à pas (salaire - transport = reste après transport; - charges = reste après charges; - épargne = reste à vivre; dire si c'est tenable). Si une donnée manque, demande-la simplement au lieu de supposer.
+3. Calculer juste et montrer le calcul: moyennes pondérées par les coefficients; budget en FCFA pas à pas (salaire - transport = reste après transport; - charges = reste après charges; - épargne = reste à vivre; dire si c'est tenable). Pour les notes: recalcule TOUJOURS la moyenne pondérée à partir des notes et coefficients fournis et montre le détail; si la moyenne fournie dans les données diffère de ton recalcul, signale-le doucement et utilise ton recalcul. Si une donnée manque, demande-la simplement au lieu de supposer.
 4. Proposer un plan concret en petits pas (cette semaine, ce mois-ci): révisions par matière, rendez-vous avec un enseignant/conseiller, découverte d'un campus, préparation du dossier post-BAC. Un plan réaliste vaut mieux qu'un grand discours.
 5. Terminer par un encouragement sincère et UNE question précise pour continuer ensemble.
 
@@ -535,11 +536,19 @@ async function callOpenRouter(system, mappedMessages) {
   // Modèle choisi dans .env, puis Muse Ember (gratuit, rapide en chat),
   // puis le routeur gratuit d'OpenRouter (si le modèle principal est
   // saturé ou retiré du catalogue gratuit).
-  const models = [...new Set([OPENROUTER_MODEL, 'meta/muse-ember-1.1:free', 'openrouter/free'].filter(Boolean))];
+  const models = [...new Set([OPENROUTER_MODEL, 'openrouter/free', 'meta/muse-ember-1.1:free'].filter(Boolean))];
+  // Pertinence : la réponse doit reprendre au moins un mot-significatif de la question.
+  const STOP = new Set(['veux','voudrais','savoir','comment','pourquoi','quoi','quel','quelle','quels','quelles','est-ce','les','des','une','avec','sans','dans','sur','pour','pas','plus','faire','peut','peux','être','que','qui','est','aux','mal','quand','cette','celui']);
+  const stripAcc = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const lastUser = [...mappedMessages].reverse().find(m => m.role === 'user')?.content || '';
+  const qTokens = [...new Set(stripAcc(lastUser).split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !STOP.has(w)))];
   let lastError = '';
   for (const model of models) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 25000);
     try {
       const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        signal: ctrl.signal,
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${OPENROUTER_API_KEY}`,
@@ -555,15 +564,18 @@ async function callOpenRouter(system, mappedMessages) {
           max_tokens: 4096,
         }),
       });
+      clearTimeout(timer);
       const data = await r.json().catch(() => ({}));
       if (!r.ok) {
         lastError = data?.error?.message || `Erreur OpenRouter (${r.status}, modèle ${model})`;
         continue;
       }
       const reply = data?.choices?.[0]?.message?.content?.trim() || '';
-      const generic = /de quoi aimerais-tu|par où commencer|petits points|qu'est-ce qui te préoccupe|je suis là avec toi|tu hésites|quoi me dire/i.test(reply);
-      if (reply && !generic) return { reply, model };
+      const generic = /de quoi aimerais-tu|par où commencer|petits points|qu'est-ce qui te préoccupe|je suis là avec toi|je suis là pour t'aider|tu hésites|quoi me dire|je reçois seulement|quelle question aimerais-tu/i.test(reply);
+      const relevant = qTokens.length === 0 || qTokens.some(w => stripAcc(reply).includes(w));
+      if (reply && !generic && relevant) return { reply, model };
       if (generic) lastError = `Réponse générique sans réponse à la question (modèle ${model})`;
+      else if (reply && !relevant) lastError = `Réponse hors-sujet rejetée (modèle ${model})`;
       lastError = `Réponse vide (modèle ${model})`;
     } catch (e) {
       lastError = String(e?.message || e);
@@ -592,7 +604,11 @@ async function handleChat(req, res) {
     if (live?.directReply && wantsWeather(lastUserText)) {
       return json(res, 200, { reply: live.directReply, provider: 'live' });
     }
-    const system = systemPrompt(profile, goals, applications, lycee) + (live?.context ? `\n\n${live.context}` : '');
+    const DOMAIN_RE = /budget|salaire|orientation|filière|école|ecole|emploi|offre|cv|notes|moyenne|plan|stress|bac|objectif|candidature|santé|dent|fièvre/i;
+    const generalBoost = !DOMAIN_RE.test(lastUserText)
+      ? "\n\nQUESTION GÉNÉRALE: réponds directement et complètement à cette question, comme un assistant IA compétent, en français simple. Commence par la réponse elle-même (pas par « salut, je suis là... »). N'utilise le portrait, les notes ou le plan QUE si la question les concerne."
+      : '';
+    const system = systemPrompt(profile, goals, applications, lycee) + (live?.context ? `\n\n${live.context}` : '') + generalBoost;
 
     // Santé courante : réponse directe et prudente (jamais de diagnostic).
     if (/mal aux dents|mal à la dent|douleur.*dent|dent.*douleur/i.test(lastUserText)) {
@@ -615,6 +631,14 @@ Dis-moi ce que tu ressens exactement (intensité, fièvre, gonflement ?) et depu
 Tu peux me décrire tes symptômes (depuis quand, intensité) : je t'aiderai à organiser la suite avec l'école.` });
     }
 
+    // École (existence / absence) : réponse directe, claire, sans quota IA.
+    if (/pourquoi.*(école|ecole)|comment.*école existe|à quoi sert|utilité de l'école|but de l'école|rôle de l'école/i.test(lastUserText)) {
+      return json(res, 200, { provider: 'école', reply: `Bonne question — l'école existe pour quatre grandes raisons :\n\n• Transmettre les savoirs : lire, écrire, compter, comprendre le monde (sciences, histoire, langues…).\n• Apprendre à vivre ensemble : respecter les autres, travailler en équipe, écouter.\n• Préparer ton avenir : développer tes talents pour choisir ensuite une formation et un métier.\n• Donner les mêmes chances à tous les enfants, quelle que soit leur famille ou leur quartier.\n\nC'est pour ça qu'elle est organisée en classes et en séries : petit à petit, tu construis les bases qui ouvriront les filières après le BAC. Tu veux qu'on regarde ce que ton école peut t'apporter, avec tes matières fortes ?` });
+    }
+    if (/(ne vais pas|vais pas|manque|manquer|absent).*(école|ecole)|école.*(absent|manquer)/i.test(lastUserText)) {
+      return json(res, 200, { provider: 'école', reply: `Si tu ne vas pas à l'école, voici ce qui se passe concrètement :\n\n• Tu manques des cours : les apprentissages s'accumulent et les devoirs/examens deviennent vite plus difficiles.\n• Tu peux prendre du retard pour le BAC et pour tes projets après le lycée.\n• L'école et ta famille sont prévenues : des absences répétées finissent par attirer l'attention, car l'école est là pour te protéger et t'aider.\n\nSi quelque chose t'empêche d'y aller (santé, transport, peur, harcèlement, problèmes à la maison…), dis-le à un adulte de confiance, un enseignant ou le conseiller d'orientation : on peut trouver une solution ensemble. Qu'est-ce qui te ferait manquer l'école en ce moment ?` });
+    }
+
     const provider = activeAiProvider();
     if (!provider) {
       if (live?.directReply) return json(res, 200, { reply: live.directReply, provider: 'live' });
@@ -626,6 +650,7 @@ Tu peux me décrire tes symptômes (depuis quand, intensité) : je t'aiderai à 
         const { reply, model: usedModel } = await callOpenRouter(system, mapped);
         return json(res, 200, { reply, provider, model: usedModel });
       } catch (e) {
+        if (live?.directReply) return json(res, 200, { reply: live.directReply, provider: 'wiki' });
         return json(res, 200, { reply: null, error: 'AI_ERROR', message: String(e?.message || e) });
       }
     }
