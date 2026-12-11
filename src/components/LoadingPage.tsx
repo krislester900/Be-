@@ -32,13 +32,17 @@ export default function LoadingPage({ onFinish }: { onFinish?: () => void }) {
         const next = Math.min(100, prev + 4);
         if (next >= 100) {
           window.clearInterval(iv);
-          setPhase('wipe');
-          timersRef.current.push(window.setTimeout(() => setPhase('revealed'), 420));
-          timersRef.current.push(window.setTimeout(finish, 1150));
+          // Petite pause sur « Lancement ! », balayage, puis on s'attarde
+          // sur la révélation du nom avant d'entrer dans l'app.
+          timersRef.current.push(window.setTimeout(() => {
+            setPhase('wipe');
+            timersRef.current.push(window.setTimeout(() => setPhase('revealed'), 420));
+            timersRef.current.push(window.setTimeout(finish, 2500));
+          }, 300));
         }
         return next;
       });
-    }, 35);
+    }, 40);
     timersRef.current.push(iv);
   }
 

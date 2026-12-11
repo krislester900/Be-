@@ -24,7 +24,7 @@ export default function App() {
   const [booted, setBooted] = useState(false);
   useEffect(() => {
     // Filet de sécurité : si la séquence Stitch ne se termine pas, on entre quand même.
-    const t = setTimeout(() => setBooted(true), 4000);
+    const t = setTimeout(() => setBooted(true), 6000);
     return () => clearTimeout(t);
   }, []);
   if (!booted) return <LoadingPage onFinish={() => setBooted(true)} />;
