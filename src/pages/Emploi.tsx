@@ -271,7 +271,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
             <span className="nb-tag" style={{background:'#CFF7EC'}}>Matching profil + préférences</span>
           </div>
           <h2 className="section-title">Jobs Matches — Côte d’Ivoire</h2>
-          <p className="section-sub">Moins de bruit, plus de pertinence : on croise ton profil, tes préférences (contrat, secteur, ville, mode de travail, salaire) et les entreprises réelles autour de toi — puis on te montre les meilleurs matches, avec l’explication du score.</p>
+          <p className="section-sub hide-mobile">Moins de bruit, plus de pertinence : on croise ton profil, tes préférences (contrat, secteur, ville, mode de travail, salaire) et les entreprises réelles autour de toi — puis on te montre les meilleurs matches, avec l’explication du score.</p>
         </div>
       </div>
 
@@ -345,7 +345,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
             </div>
           </div>
 
-          <div className="mob-scroll-chips" style={{padding:'12px 16px', borderBottom:'2px solid #111', background:'#FAF9F5'}}>
+          <div className="quick-places mob-scroll-chips" style={{padding:'12px 16px', borderBottom:'2px solid #111', background:'#FAF9F5'}}>
             {CI_QUICK_PLACES.map(place => (
               <button key={place} type="button" className="nb-chip" style={{cursor:'pointer'}} onClick={()=>searchCity(place.replace(/\s*\(.*\)/, ''))}>{place}</button>
             ))}

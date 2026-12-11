@@ -312,7 +312,12 @@ input, select, textarea { font-family: inherit; }
   .cv-body { grid-template-columns: 1fr !important; padding:16px !important; gap:16px !important; }
   .mapview { height:260px !important; }
   .mapview > iframe { height:260px !important; }
-  .agent-chat, .agent-chat-full { height:calc(100dvh - 255px); min-height:320px !important; }
+  .agent-chat, .agent-chat-full { height:calc(100dvh - 305px); min-height:320px !important; }
+  .quick-places { flex-wrap: nowrap !important; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+  .quick-places .nb-chip { flex-shrink: 0; }
+  .splash-top-right { width: 100%; }
+  .splash-top-right .splash-btn { flex: 1 1 140px; justify-content: center; }
+  .nb-select-panel { max-height: 240px; }
   .agent-quick { flex-wrap:nowrap !important; overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:4px; }
   .agent-quick .nb-chip { flex-shrink:0; }
   .mobile-section-hidden { display:none !important; }

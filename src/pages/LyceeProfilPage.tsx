@@ -40,6 +40,31 @@ export default function LyceeProfilPage({ profile, onProfileChange, onAddGoal, l
     boxShadow: active ? '3px 3px 0 #7a7a7a' : undefined,
   });
 
+  const portraitCard = (
+      <section className="nb-card" style={{ padding: 20, background: '#FFFBE6' }}>
+        <div className="nb-tag" style={{ background: '#FFD600', marginBottom: 10 }}>Ton portrait</div>
+        <p style={{ margin: 0, fontSize: 15, lineHeight: '24px', color: '#222' }}>{portrait.resume}</p>
+        <div className="filter-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginTop: 16 }}>
+          <div className="nb-card-sm" style={{ padding: 14, boxShadow: 'none', background: '#fff' }}>
+            <strong style={{ fontSize: 14 }}>Tes atouts</strong>
+            {portrait.atouts.length ? (
+              <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 13, lineHeight: '20px', color: '#333' }}>
+                {portrait.atouts.map((a, i) => <li key={i}>{a}</li>)}
+              </ul>
+            ) : <p style={{ fontSize: 13, color: '#434657', margin: '8px 0 0' }}>Réponds aux questions ci-dessus et ajoute tes notes : tes atouts apparaîtront ici.</p>}
+          </div>
+          <div className="nb-card-sm" style={{ padding: 14, boxShadow: 'none', background: '#fff' }}>
+            <strong style={{ fontSize: 14 }}>Points de douceur</strong>
+            <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 13, lineHeight: '20px', color: '#333' }}>
+              {(portrait.vigilance.length ? portrait.vigilance : ['Rien à signaler pour l’instant : continue ainsi, étape par étape.']).map((a, i) => <li key={i}>{a}</li>)}
+            </ul>
+          </div>
+        </div>
+        {!hasAnswers && <p style={{ fontSize: 13, color: '#434657', margin: '12px 0 0' }}>Astuce : plus tu réponds simplement, plus ton portrait et tes filières te ressembleront.</p>}
+      </section>
+
+  );
+
   return (
     <div className="page-grid">
       <div>
@@ -49,6 +74,8 @@ export default function LyceeProfilPage({ profile, onProfileChange, onAddGoal, l
       </div>
 
       <LyceeWhoForm data={data} onPatch={patch} />
+      {hasAnswers && portraitCard}
+
 
       <section className="nb-card" style={{ padding: 20 }}>
         <h3 style={{ margin: '0 0 4px', fontFamily: '"Wix Madefor Display",sans-serif', fontSize: 18, fontWeight: 700 }}>Ce que tu aimes faire</h3>
@@ -87,28 +114,7 @@ export default function LyceeProfilPage({ profile, onProfileChange, onAddGoal, l
         </div>
       </section>
 
-      {/* Portrait humain */}
-      <section className="nb-card" style={{ padding: 20, background: '#FFFBE6' }}>
-        <div className="nb-tag" style={{ background: '#FFD600', marginBottom: 10 }}>Ton portrait</div>
-        <p style={{ margin: 0, fontSize: 15, lineHeight: '24px', color: '#222' }}>{portrait.resume}</p>
-        <div className="filter-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginTop: 16 }}>
-          <div className="nb-card-sm" style={{ padding: 14, boxShadow: 'none', background: '#fff' }}>
-            <strong style={{ fontSize: 14 }}>Tes atouts</strong>
-            {portrait.atouts.length ? (
-              <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 13, lineHeight: '20px', color: '#333' }}>
-                {portrait.atouts.map((a, i) => <li key={i}>{a}</li>)}
-              </ul>
-            ) : <p style={{ fontSize: 13, color: '#434657', margin: '8px 0 0' }}>Réponds aux questions ci-dessus et ajoute tes notes : tes atouts apparaîtront ici.</p>}
-          </div>
-          <div className="nb-card-sm" style={{ padding: 14, boxShadow: 'none', background: '#fff' }}>
-            <strong style={{ fontSize: 14 }}>Points de douceur</strong>
-            <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 13, lineHeight: '20px', color: '#333' }}>
-              {(portrait.vigilance.length ? portrait.vigilance : ['Rien à signaler pour l’instant : continue ainsi, étape par étape.']).map((a, i) => <li key={i}>{a}</li>)}
-            </ul>
-          </div>
-        </div>
-        {!hasAnswers && <p style={{ fontSize: 13, color: '#434657', margin: '12px 0 0' }}>Astuce : plus tu réponds simplement, plus ton portrait et tes filières te ressembleront.</p>}
-      </section>
+      {!hasAnswers && portraitCard}
 
       {/* Filières conseillées, expliquées humainement */}
       <section className="nb-card" style={{ padding: 20 }}>

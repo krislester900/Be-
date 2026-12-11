@@ -56,7 +56,7 @@ export default function FeedbackPage() {
                 <label className="nb-label">Note (optionnel)</label>
                 <div style={{display:'flex', gap:8, paddingTop:6}}>
                   {[1,2,3,4,5].map(n => (
-                    <button key={n} type="button" onClick={()=>setRating(n)} aria-label={`${n} sur 5`} style={{width:38,height:38,borderRadius:8,border:'2px solid #111',background: rating>=n ? '#FFD600':'#fff', cursor:'pointer', fontWeight:800, boxShadow: rating===n ? '2px 2px 0 #111':'none'}}>{n}</button>
+                    <button key={n} type="button" onClick={()=>setRating(n)} aria-label={`${n} sur 5`} style={{width:44,height:44,borderRadius:8,border:'2px solid #111',background: rating>=n ? '#FFD600':'#fff', cursor:'pointer', fontWeight:800, boxShadow: rating===n ? '2px 2px 0 #111':'none'}}>{n}</button>
                   ))}
                 </div>
               </div>
