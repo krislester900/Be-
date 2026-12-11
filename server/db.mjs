@@ -13,9 +13,26 @@ export function openDb(dataDir) {
       id TEXT PRIMARY KEY,
       email TEXT NOT NULL UNIQUE,
       name TEXT NOT NULL DEFAULT '',
-      password_hash TEXT NOT NULL,
+      password_hash TEXT,
+      avatar_url TEXT,
+      provider TEXT NOT NULL DEFAULT 'email',
+      provider_id TEXT,
+      access_token TEXT,
+      refresh_token TEXT,
+      token_expires_at TEXT,
       created_at TEXT NOT NULL
-    );
+    );`);
+  // Migration for existing databases created before OAuth columns existed
+  const cols = db.prepare("PRAGMA table_info(users)").all().map(r => r.name);
+  const addCol = (name, def) => { if (!cols.includes(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${def}`); };
+  addCol('avatar_url', 'TEXT');
+  addCol('provider', "TEXT NOT NULL DEFAULT 'email'");
+  addCol('provider_id', 'TEXT');
+  addCol('access_token', 'TEXT');
+  addCol('refresh_token', 'TEXT');
+  addCol('token_expires_at', 'TEXT');
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_users_provider ON users(provider, provider_id);`);
+  db.exec(`
     CREATE TABLE IF NOT EXISTS sessions (
       token TEXT PRIMARY KEY,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -71,14 +88,14 @@ export function createSession(db, userId, days=30) {
 export function getSessionUser(db, token) {
   if (!token) return null;
   const row = db.prepare(`
-    SELECT u.id, u.email, u.name, s.expires_at
+    SELECT u.id, u.email, u.name, u.provider, u.avatar_url, s.expires_at
     FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?`).get(token);
   if (!row) return null;
   if (new Date(row.expires_at).getTime() < Date.now()) {
     db.prepare('DELETE FROM sessions WHERE token=?').run(token);
     return null;
   }
-  return { id: row.id, email: row.email, name: row.name };
+  return { id: row.id, email: row.email, name: row.name, provider: row.provider, avatar_url: row.avatar_url };
 }
 
 export function deleteSession(db, token) {

@@ -1,9 +1,14 @@
 import { useState } from 'react';
 import type { Profile } from '../lib/types';
+import { api } from '../lib/api';
+import { useAuth } from '../lib/auth';
+import { defaultState, clearSavedState } from '../lib/storage';
 
 export default function ProfilePage({ profile, onChange }: { profile: Profile; onChange: (p: Profile) => void }) {
+  const { user } = useAuth();
   const [form, setForm] = useState<Profile>(profile);
   const [saved, setSaved] = useState(false);
+  const [linking, setLinking] = useState<string|null>(null);
   const [skillInput, setSkillInput] = useState('');
 
   function set<K extends keyof Profile>(key: K, value: Profile[K]) {
@@ -24,12 +29,39 @@ export default function ProfilePage({ profile, onChange }: { profile: Profile; o
   }
   function removeSkill(s: string) { set('skills', form.skills.filter(x => x !== s)); }
 
+  async function handleLink(provider: 'google'|'linkedin') {
+    setLinking(provider);
+    try {
+      const { url } = await api.oauthLink(provider);
+      window.location.href = url;
+    } catch {
+      setLinking(null);
+    }
+  }
+
+  function renderProviderBtn(provider: 'google'|'linkedin', label: string, iconUrl: string) {
+    const isLinked = user?.provider === provider;
+    const linkingNow = linking === provider;
+    return (
+      <button
+        type="button"
+        className={'nb-btn ' + (isLinked ? 'primary' : '')}
+        style={{display:'flex', alignItems:'center', gap:8, minWidth:160}}
+        onClick={() => handleLink(provider)}
+        disabled={linkingNow}
+      >
+        <img src={iconUrl} alt="" width="20" height="20" style={{borderRadius:4}} onError={(e)=>{e.currentTarget.style.display='none'}} />
+        {linkingNow ? 'Connexion...' : isLinked ? (label + ' connecté ✓') : ('Connecter ' + label)}
+      </button>
+    );
+  }
+
   return (
     <div className="page-grid" style={{maxWidth: 1100}}>
       <div className="section-head">
         <div>
           <h2 className="section-title">Mon profil</h2>
-          <p className="section-sub">Ces informations personnalisent tes offres, ton orientation, ton CV et les conseils de l’agent. Elles restent sur ton appareil (MVP).</p>
+          <p className="section-sub">Ces informations personnalisent tes offres, ton orientation, ton CV et les conseils de l’agent.{user ? ' Connecté : elles sont aussi synchronisées sur ton compte.' : ' Sans compte : elles restent sur ton appareil.'}</p>
         </div>
         {saved && <span className="nb-tag" style={{background:'#CFF7EC'}}>Profil enregistré</span>}
       </div>
@@ -139,7 +171,35 @@ export default function ProfilePage({ profile, onChange }: { profile: Profile; o
           <button type="submit" className="nb-btn primary"><span className="material-symbols-outlined" style={{fontSize:18}}>save</span>Enregistrer le profil</button>
           {saved && <span style={{color:'#116B54', fontWeight:700, fontSize:14}}>Enregistré.</span>}
         </div>
+
+        {/* Connected Accounts */}
+        <section className="nb-card" style={{padding:20, marginTop:16}}>
+          <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:20, fontWeight:700}}>Réinitialiser</h3>
+          <p style={{margin:'0 0 12px', color:'#434657', fontSize:14}}>Repartir de zéro : profil, objectifs, candidatures et CV vidés{user ? ' (sur ton compte et cet appareil)' : ' (sur cet appareil)'}.</p>
+          <button type="button" className="nb-btn" style={{color:'#BA1A1A'}} onClick={async () => {
+            if (!window.confirm('Tout effacer ? Cette action est définitive.')) return;
+            try { if (user) await api.putState(defaultState); } catch {}
+            clearSavedState();
+            window.location.href = '/';
+          }}><span className="material-symbols-outlined" style={{fontSize:18}}>restart_alt</span>Tout effacer</button>
+        </section>
+
+        <section className="nb-card" style={{padding:20, marginTop:16}}>
+          <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:20, fontWeight:700}}>Comptes liés</h3>
+          <p style={{margin:'0 0 16px', color:'#434657', fontSize:14}}>Connecte Google ou LinkedIn pour te connecter plus vite et (bientôt) importer ton profil / offres.</p>
+          <div style={{display:'flex', gap:12, flexWrap:'wrap'}}>
+            {renderProviderBtn('google', 'Google', 'https://www.gstatic.com/images/branding/product/1x/googleg_48dp.png')}
+            {renderProviderBtn('linkedin', 'LinkedIn', 'https://content.linkedin.com/content/dam/me/business/en-us/amp/brand-site/v2/bg/LI-Bug.svg.original.svg')}
+          </div>
+          {user?.provider && user.provider !== 'email' && (
+            <p style={{fontSize:12, color:'#434657', marginTop:10}}>
+              Connecté via <strong>{user.provider}</strong> {user.name && `(${user.name})`} {user.email && `· ${user.email}`}
+            </p>
+          )}
+        </section>
       </form>
     </div>
   );
 }
+
+

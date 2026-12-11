@@ -126,7 +126,7 @@ export default function Orientation({ profile }: { profile: Profile }) {
           <h2 className="section-title">Orientation & écoles</h2>
           <p className="section-sub">Des pistes adaptées à <strong>toi</strong> (goûts, aptitudes, but) — pas seulement aux notes. Et des établissements réels autour de toi.</p>
         </div>
-        <button className="nb-btn yellow" onClick={()=>setShow(true)}><span className="material-symbols-outlined" style={{fontSize:18}}>auto_awesome</span>Voir mes recommandations</button>
+        <button className="nb-btn yellow" onClick={()=>{ setShow(true); document.getElementById('pistes-recommandees')?.scrollIntoView({behavior:'smooth', block:'start'}); }}><span className="material-symbols-outlined" style={{fontSize:18}}>auto_awesome</span>Voir mes recommandations</button>
       </div>
 
       <div className="two-col">
@@ -144,10 +144,10 @@ export default function Orientation({ profile }: { profile: Profile }) {
             {field('goal','Métier / domaine visé (si tu as une idée)','Ex. Développeur web')}
             {field('city','Ta ville / zone','Ex. Abidjan, Lyon...')}
           </div>
-          <button className="nb-btn primary" onClick={()=>setShow(true)}><span className="material-symbols-outlined" style={{fontSize:18}}>explore</span>Proposer des pistes</button>
+          <button className="nb-btn primary" onClick={()=>{ setShow(true); document.getElementById('pistes-recommandees')?.scrollIntoView({behavior:'smooth', block:'start'}); }}><span className="material-symbols-outlined" style={{fontSize:18}}>explore</span>Proposer des pistes</button>
         </section>
 
-        <section className="nb-card" style={{padding:20}}>
+        <section className="nb-card" id="pistes-recommandees" style={{padding:20, scrollMarginTop:90}}>
           <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:20, fontWeight:700}}>Pistes recommandées pour toi</h3>
           <p style={{margin:'0 0 16px', color:'#434657', fontSize:14}}>Basées sur tes goûts, tes aptitudes et le marché du travail.</p>
           <div style={{display:'flex', flexDirection:'column', gap:12}}>

@@ -1,5 +1,6 @@
 import http from 'node:http';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDb, uid, hashPassword, verifyPassword, createSession, getSessionUser, deleteSession } from './server/db.mjs';
@@ -11,6 +12,11 @@ const HOST = process.env.HOST || '127.0.0.1';
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
+const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || '';
+const LINKEDIN_CLIENT_ID = process.env.LINKEDIN_CLIENT_ID || '';
+const LINKEDIN_CLIENT_SECRET = process.env.LINKEDIN_CLIENT_SECRET || '';
+const OAUTH_REDIRECT_BASE = process.env.OAUTH_REDIRECT_BASE || `http://${HOST}:${PORT}`;
 const db = openDb(DATA_DIR);
 
 const MIME = {
@@ -76,23 +82,23 @@ async function handleRegister(req, res) {
   const exists = db.prepare('SELECT id FROM users WHERE email=?').get(email);
   if (exists) return json(res, 409, { error: 'EMAIL_EXISTS', message: 'Un compte existe déjà avec cet email.' });
   const id = uid('usr');
-  db.prepare('INSERT INTO users (id,email,name,password_hash,created_at) VALUES (?,?,?,?,?)')
-    .run(id, email, String(name||'').trim().slice(0,80), hashPassword(password), new Date().toISOString());
+  db.prepare('INSERT INTO users (id,email,name,password_hash,provider,created_at) VALUES (?,?,?,?,?,?)')
+    .run(id, email, String(name||'').trim().slice(0,80), hashPassword(password), 'email', new Date().toISOString());
   const sess = createSession(db, id);
   setSessionCookie(res, sess.token);
-  return json(res, 200, { user: { id, email, name: String(name||'').trim().slice(0,80) } });
+  return json(res, 200, { user: { id, email, name: String(name||'').trim().slice(0,80), provider: 'email', avatar_url: null } });
 }
 
 async function handleLogin(req, res) {
   const { email: rawEmail, password } = await readBody(req);
   const email = safeEmail(rawEmail);
-  const row = db.prepare('SELECT id,email,name,password_hash FROM users WHERE email=?').get(email);
-  if (!row || !verifyPassword(String(password||''), row.password_hash)) {
+  const row = db.prepare('SELECT id,email,name,password_hash,provider FROM users WHERE email=?').get(email);
+  if (!row || row.provider !== 'email' || !verifyPassword(String(password||''), row.password_hash)) {
     return json(res, 401, { error: 'BAD_CREDENTIALS', message: 'Email ou mot de passe incorrect.' });
   }
   const sess = createSession(db, row.id);
   setSessionCookie(res, sess.token);
-  return json(res, 200, { user: { id: row.id, email: row.email, name: row.name } });
+  return json(res, 200, { user: { id: row.id, email: row.email, name: row.name, provider: row.provider, avatar_url: null } });
 }
 
 async function handleLogout(req, res) {
@@ -104,7 +110,218 @@ async function handleLogout(req, res) {
 
 async function handleMe(req, res) {
   const user = authUser(req);
-  return json(res, 200, { user: user || null });
+  if (!user) return json(res, 200, { user: null });
+  // fetch provider info from db
+  const row = db.prepare('SELECT provider, avatar_url FROM users WHERE id=?').get(user.id);
+  return json(res, 200, { user: { ...user, provider: row?.provider || 'email', avatar_url: row?.avatar_url || null } });
+}
+
+// --- OAuth helpers ---
+function generateState() { return crypto.randomBytes(16).toString('hex'); }
+function setOAuthStateCookie(res, state) {
+  res.setHeader('Set-Cookie', `ch_oauth_state=${state}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600`);
+}
+function getAndClearOAuthState(req, res) {
+  const cookies = parseCookies(req);
+  const state = cookies.ch_oauth_state;
+  if (state) clearOAuthStateCookie(res);
+  return state;
+}
+function clearOAuthStateCookie(res) {
+  res.setHeader('Set-Cookie', 'ch_oauth_state=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0');
+}
+async function exchangeCodeForToken(tokenUrl, params) {
+  const r = await fetch(tokenUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
+    body: new URLSearchParams(params).toString()
+  });
+  return r.json();
+}
+async function fetchUserInfo(userInfoUrl, accessToken) {
+  const r = await fetch(userInfoUrl, { headers: { 'Authorization': `Bearer ${accessToken}` } });
+  return r.json();
+}
+function upsertOAuthUser(db, { email, name, avatar_url, provider, provider_id, access_token, refresh_token, expires_in }) {
+  const existing = db.prepare('SELECT id FROM users WHERE provider=? AND provider_id=?').get(provider, provider_id);
+  let userId;
+  const now = new Date().toISOString();
+  const exp = expires_in ? new Date(Date.now() + expires_in * 1000).toISOString() : null;
+  if (existing) {
+    userId = existing.id;
+    db.prepare(`UPDATE users SET name=?, avatar_url=?, access_token=?, refresh_token=?, token_expires_at=?, email=COALESCE(NULLIF(email,''),?) WHERE id=?`)
+      .run(name, avatar_url, access_token, refresh_token, exp, email, userId);
+  } else {
+    // check if email exists with different provider
+    const byEmail = email ? db.prepare('SELECT id FROM users WHERE email=?').get(email) : null;
+    if (byEmail) {
+      userId = byEmail.id;
+      db.prepare(`UPDATE users SET provider=?, provider_id=?, avatar_url=?, access_token=?, refresh_token=?, token_expires_at=?, name=COALESCE(NULLIF(name,''),?) WHERE id=?`)
+        .run(provider, provider_id, avatar_url, access_token, refresh_token, exp, name, userId);
+    } else {
+      userId = uid('usr');
+      db.prepare(`INSERT INTO users (id,email,name,avatar_url,provider,provider_id,access_token,refresh_token,token_expires_at,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)`)
+        .run(userId, email || '', name, avatar_url, provider, provider_id, access_token, refresh_token, exp, now);
+    }
+  }
+  return userId;
+}
+
+// --- Google OAuth ---
+async function handleGoogleAuth(req, res) {
+  if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) return json(res, 501, { error: 'NOT_CONFIGURED', message: 'Google OAuth non configuré (GOOGLE_CLIENT_ID/SECRET).' });
+  const state = generateState();
+  setOAuthStateCookie(res, state);
+  const redirectUri = `${OAUTH_REDIRECT_BASE}/api/auth/google/callback`;
+  const scope = 'openid email profile';
+  const url = `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: GOOGLE_CLIENT_ID, redirect_uri: redirectUri, response_type: 'code', scope, state, access_type: 'offline', prompt: 'consent' })}`;
+  return json(res, 200, { url });
+}
+
+async function handleGoogleCallback(req, res) {
+  const u = new URL(req.url, `http://${req.headers.host||'localhost'}`);
+  const code = u.searchParams.get('code');
+  const state = u.searchParams.get('state');
+  const savedState = getAndClearOAuthState(req, res);
+  if (!code || state !== savedState) return send(res, 400, 'Invalid OAuth state', { 'Content-Type': 'text/plain' });
+  try {
+    const tokenRes = await exchangeCodeForToken('https://oauth2.googleapis.com/token', {
+      code, client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET,
+      redirect_uri: `${OAUTH_REDIRECT_BASE}/api/auth/google/callback`, grant_type: 'authorization_code'
+    });
+    if (tokenRes.error) throw new Error(tokenRes.error_description || tokenRes.error);
+    const userInfo = await fetchUserInfo('https://www.googleapis.com/oauth2/v2/userinfo', tokenRes.access_token);
+    const userId = upsertOAuthUser(db, {
+      email: userInfo.email, name: userInfo.name, avatar_url: userInfo.picture,
+      provider: 'google', provider_id: userInfo.id,
+      access_token: tokenRes.access_token, refresh_token: tokenRes.refresh_token, expires_in: tokenRes.expires_in
+    });
+    const sess = createSession(db, userId);
+    setSessionCookie(res, sess.token);
+    res.writeHead(302, { Location: '/profil' });
+    res.end();
+  } catch (e) {
+    console.error('Google OAuth error:', e);
+    res.writeHead(302, { Location: '/connexion?error=google_failed' });
+    res.end();
+  }
+}
+
+// --- LinkedIn OAuth ---
+async function handleLinkedInAuth(req, res) {
+  if (!LINKEDIN_CLIENT_ID || !LINKEDIN_CLIENT_SECRET) return json(res, 501, { error: 'NOT_CONFIGURED', message: 'LinkedIn OAuth non configuré (LINKEDIN_CLIENT_ID/SECRET).' });
+  const state = generateState();
+  setOAuthStateCookie(res, state);
+  const redirectUri = `${OAUTH_REDIRECT_BASE}/api/auth/linkedin/callback`;
+  const scope = 'openid profile email w_member_social';
+  const url = `https://www.linkedin.com/oauth/v2/authorization?${new URLSearchParams({ response_type: 'code', client_id: LINKEDIN_CLIENT_ID, redirect_uri: redirectUri, scope, state })}`;
+  return json(res, 200, { url });
+}
+
+async function handleLinkedInCallback(req, res) {
+  const u = new URL(req.url, `http://${req.headers.host||'localhost'}`);
+  const code = u.searchParams.get('code');
+  const state = u.searchParams.get('state');
+  const savedState = getAndClearOAuthState(req, res);
+  if (!code || state !== savedState) return send(res, 400, 'Invalid OAuth state', { 'Content-Type': 'text/plain' });
+  try {
+    const tokenRes = await exchangeCodeForToken('https://www.linkedin.com/oauth/v2/accessToken', {
+      code, client_id: LINKEDIN_CLIENT_ID, client_secret: LINKEDIN_CLIENT_SECRET,
+      redirect_uri: `${OAUTH_REDIRECT_BASE}/api/auth/linkedin/callback`, grant_type: 'authorization_code'
+    });
+    if (tokenRes.error) throw new Error(tokenRes.error_description || tokenRes.error);
+    // Get profile (v2/userinfo for OpenID, or /v2/me for basic profile)
+    const userInfo = await fetchUserInfo('https://api.linkedin.com/v2/userinfo', tokenRes.access_token);
+    const userId = upsertOAuthUser(db, {
+      email: userInfo.email, name: userInfo.name, avatar_url: userInfo.picture,
+      provider: 'linkedin', provider_id: userInfo.sub,
+      access_token: tokenRes.access_token, refresh_token: tokenRes.refresh_token, expires_in: tokenRes.expires_in
+    });
+    const sess = createSession(db, userId);
+    setSessionCookie(res, sess.token);
+    res.writeHead(302, { Location: '/profil' });
+    res.end();
+  } catch (e) {
+    console.error('LinkedIn OAuth error:', e);
+    res.writeHead(302, { Location: '/connexion?error=linkedin_failed' });
+    res.end();
+  }
+}
+
+// --- Link/Unlink OAuth accounts (for connected user) ---
+async function handleLinkAccount(req, res) {
+  const user = requireAuth(req, res); if (!user) return;
+  const { provider } = await readBody(req); // 'google' or 'linkedin'
+  if (provider === 'google') {
+    if (!GOOGLE_CLIENT_ID) return json(res, 501, { error: 'NOT_CONFIGURED' });
+    const state = generateState();
+    setOAuthStateCookie(res, state);
+    const redirectUri = `${OAUTH_REDIRECT_BASE}/api/auth/google/link/callback`;
+    const url = `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: GOOGLE_CLIENT_ID, redirect_uri: redirectUri, response_type: 'code', scope: 'openid email profile', state, access_type: 'offline', prompt: 'consent' })}`;
+    return json(res, 200, { url });
+  }
+  if (provider === 'linkedin') {
+    if (!LINKEDIN_CLIENT_ID) return json(res, 501, { error: 'NOT_CONFIGURED' });
+    const state = generateState();
+    setOAuthStateCookie(res, state);
+    const redirectUri = `${OAUTH_REDIRECT_BASE}/api/auth/linkedin/link/callback`;
+    const url = `https://www.linkedin.com/oauth/v2/authorization?${new URLSearchParams({ response_type: 'code', client_id: LINKEDIN_CLIENT_ID, redirect_uri: redirectUri, scope: 'openid profile email w_member_social', state })}`;
+    return json(res, 200, { url });
+  }
+  return json(res, 400, { error: 'INVALID_PROVIDER' });
+}
+
+async function handleGoogleLinkCallback(req, res) {
+  const u = new URL(req.url, `http://${req.headers.host||'localhost'}`);
+  const code = u.searchParams.get('code');
+  const state = u.searchParams.get('state');
+  const savedState = getAndClearOAuthState(req, res);
+  const user = authUser(req);
+  if (!user || !code || state !== savedState) return res.writeHead(302, { Location: '/connexion?error=link_failed' }), res.end();
+  try {
+    const tokenRes = await exchangeCodeForToken('https://oauth2.googleapis.com/token', {
+      code, client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET,
+      redirect_uri: `${OAUTH_REDIRECT_BASE}/api/auth/google/link/callback`, grant_type: 'authorization_code'
+    });
+    const userInfo = await fetchUserInfo('https://www.googleapis.com/oauth2/v2/userinfo', tokenRes.access_token);
+    db.prepare(`UPDATE users SET provider='google', provider_id=?, avatar_url=?, access_token=?, refresh_token=?, token_expires_at=? WHERE id=?`)
+      .run(userInfo.id, userInfo.picture, tokenRes.access_token, tokenRes.refresh_token, new Date(Date.now() + (tokenRes.expires_in||3600)*1000).toISOString(), user.id);
+    res.writeHead(302, { Location: '/profil?linked=google' });
+    res.end();
+  } catch { res.writeHead(302, { Location: '/profil?error=link_failed' }); res.end(); }
+}
+
+async function handleLinkedInLinkCallback(req, res) {
+  const u = new URL(req.url, `http://${req.headers.host||'localhost'}`);
+  const code = u.searchParams.get('code');
+  const state = u.searchParams.get('state');
+  const savedState = getAndClearOAuthState(req, res);
+  const user = authUser(req);
+  if (!user || !code || state !== savedState) return res.writeHead(302, { Location: '/connexion?error=link_failed' }), res.end();
+  try {
+    const tokenRes = await exchangeCodeForToken('https://www.linkedin.com/oauth/v2/accessToken', {
+      code, client_id: LINKEDIN_CLIENT_ID, client_secret: LINKEDIN_CLIENT_SECRET,
+      redirect_uri: `${OAUTH_REDIRECT_BASE}/api/auth/linkedin/link/callback`, grant_type: 'authorization_code'
+    });
+    const userInfo = await fetchUserInfo('https://api.linkedin.com/v2/userinfo', tokenRes.access_token);
+    db.prepare(`UPDATE users SET provider='linkedin', provider_id=?, avatar_url=?, access_token=?, refresh_token=?, token_expires_at=? WHERE id=?`)
+      .run(userInfo.sub, userInfo.picture, tokenRes.access_token, tokenRes.refresh_token, new Date(Date.now() + (tokenRes.expires_in||3600)*1000).toISOString(), user.id);
+    res.writeHead(302, { Location: '/profil?linked=linkedin' });
+    res.end();
+  } catch { res.writeHead(302, { Location: '/profil?error=link_failed' }); res.end(); }
+}
+
+async function handleUnlinkAccount(req, res) {
+  const user = requireAuth(req, res); if (!user) return;
+  const { provider } = await readBody(req);
+  if (provider !== 'google' && provider !== 'linkedin') return json(res, 400, { error: 'INVALID_PROVIDER' });
+  // Only allow unlink if user has password (email auth) or another provider
+  const row = db.prepare('SELECT password_hash, provider FROM users WHERE id=?').get(user.id);
+  if (row.provider === provider && !row.password_hash) {
+    return json(res, 400, { error: 'CANNOT_UNLINK', message: 'Impossible de déconnecter : aucun mot de passe défini.' });
+  }
+  db.prepare(`UPDATE users SET provider='email', provider_id=NULL, avatar_url=NULL, access_token=NULL, refresh_token=NULL, token_expires_at=NULL WHERE id=?`).run(user.id);
+  return json(res, 200, { ok: true });
 }
 
 /* ---------- STATE ---------- */
@@ -280,7 +497,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = req.url || '/';
     if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Origin': process.env.CORS_ORIGIN || '', 'Access-Control-Allow-Credentials':'true', 'Access-Control-Allow-Headers':'Content-Type', 'Access-Control-Allow-Methods':'GET,POST,PUT,OPTIONS' }); return res.end(); }
-    if (req.method === 'GET' && url === '/api/health') return json(res, 200, { ok: true, hasKey: Boolean(GEMINI_API_KEY), model: GEMINI_MODEL, auth: true, db: true });
+    if (req.method === 'GET' && url === '/api/health') return json(res, 200, { ok: true, hasKey: Boolean(GEMINI_API_KEY), model: GEMINI_MODEL, auth: true, db: true, oauth: { google: Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET), linkedin: Boolean(LINKEDIN_CLIENT_ID && LINKEDIN_CLIENT_SECRET) } });
     if (req.method === 'POST' && url.startsWith('/api/chat')) return await handleChat(req, res);
     if (req.method === 'POST' && url === '/api/auth/register') return await handleRegister(req, res);
     if (req.method === 'POST' && url === '/api/auth/login') return await handleLogin(req, res);
@@ -290,6 +507,15 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'PUT' && url === '/api/state') return await handlePutState(req, res);
     if (req.method === 'POST' && url === '/api/feedback') return await handleFeedback(req, res);
     if (req.method === 'GET' && url.startsWith('/api/sources')) return await handleSources(req, res);
+    // OAuth routes
+    if (req.method === 'GET' && url === '/api/auth/google') return await handleGoogleAuth(req, res);
+    if (req.method === 'GET' && url.startsWith('/api/auth/google/callback')) return await handleGoogleCallback(req, res);
+    if (req.method === 'GET' && url === '/api/auth/linkedin') return await handleLinkedInAuth(req, res);
+    if (req.method === 'GET' && url.startsWith('/api/auth/linkedin/callback')) return await handleLinkedInCallback(req, res);
+    if (req.method === 'POST' && url === '/api/auth/link') return await handleLinkAccount(req, res);
+    if (req.method === 'GET' && url.startsWith('/api/auth/google/link/callback')) return await handleGoogleLinkCallback(req, res);
+    if (req.method === 'GET' && url.startsWith('/api/auth/linkedin/link/callback')) return await handleLinkedInLinkCallback(req, res);
+    if (req.method === 'POST' && url === '/api/auth/unlink') return await handleUnlinkAccount(req, res);
     return serveStatic(req, res);
   } catch (e) {
     return json(res, 500, { error: 'SERVER_ERROR', message: String(e?.message || e) });

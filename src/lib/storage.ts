@@ -1,6 +1,8 @@
 import type { Profile, Goal, Application, CVStyle } from './types';
 
-const KEY = 'caphorizon_v1';
+// v2: intentionally new key so old mock/demo data saved under v1 is discarded (empty by default)
+const KEY = 'caphorizon_v2';
+const OLD_KEYS = ['caphorizon_v1'];
 
 export interface AppState {
   profile: Profile;
@@ -53,6 +55,7 @@ export const defaultState: AppState = {
 
 export function loadState(): AppState {
   try {
+    OLD_KEYS.forEach(k => localStorage.removeItem(k));
     const raw = localStorage.getItem(KEY);
     if (!raw) return defaultState;
     const parsed = JSON.parse(raw);
@@ -71,6 +74,11 @@ export function loadState(): AppState {
 
 export function saveState(state: AppState) {
   localStorage.setItem(KEY, JSON.stringify(state));
+}
+
+export function clearSavedState() {
+  localStorage.removeItem(KEY);
+  OLD_KEYS.forEach(k => localStorage.removeItem(k));
 }
 
 export function uid(prefix = 'id'): string {

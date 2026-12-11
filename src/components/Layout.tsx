@@ -1,6 +1,8 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import type { Profile } from '../lib/types';
 import { useAuth } from '../lib/auth';
+import { api } from '../lib/api';
+import { defaultState, clearSavedState } from '../lib/storage';
 
 const nav = [
   { to: '/', icon: 'dashboard', label: 'Tableau de bord', section: 'Mon espace' },
@@ -77,6 +79,15 @@ export default function Layout({ profile }: { profile: Profile }) {
               <span>Se déconnecter</span>
             </button>
           )}
+          <button className="nav-item" onClick={async () => {
+            if (!window.confirm('Tout effacer ? Profil, objectifs, candidatures et CV reviendront à zéro. Cette action est définitive.')) return;
+            try { if (user) await api.putState(defaultState); } catch {}
+            clearSavedState();
+            window.location.href = '/';
+          }} style={{marginTop:6, justifyContent:'center'}}>
+            <span className="material-symbols-outlined" aria-hidden="true">restart_alt</span>
+            <span>Tout effacer</span>
+          </button>
         </div>
       </aside>
 

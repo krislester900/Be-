@@ -16,7 +16,7 @@ async function req<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-export type User = { id: string; email: string; name: string };
+export type User = { id: string; email: string; name: string; provider?: string; avatar_url?: string };
 
 export const api = {
   me: () => req<{ user: User | null }>('/api/auth/me'),
@@ -33,4 +33,7 @@ export const api = {
     if (p.country) q.set('country', p.country);
     return req<any>(`/api/sources?${q.toString()}`);
   },
+  oauthStart: (provider: 'google'|'linkedin') => req<{ url: string }>(`/api/auth/${provider}`, { method: 'GET' }),
+  oauthLink: (provider: 'google'|'linkedin') => req<{ url: string }>(`/api/auth/link`, { method: 'POST', body: JSON.stringify({ provider }) }),
+  oauthUnlink: (provider: 'google'|'linkedin') => req<{ ok: boolean }>(`/api/auth/unlink`, { method: 'POST', body: JSON.stringify({ provider }) }),
 };
