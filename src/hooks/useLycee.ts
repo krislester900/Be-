@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Profile } from '../lib/types';
-import { loadLycee, saveLycee, computeStats, type LyceeData } from '../lib/lycee';
+import { loadLycee, saveLycee, computeStats, LYCEE_STORAGE_KEY, type LyceeData } from '../lib/lycee';
 
 /**
  * État partagé de l'Espace Lycéen (Notes / Plans / Profil).
@@ -11,6 +11,16 @@ export function useLycee(profile: Profile, onProfileChange: (p: Profile) => void
   const stats = useMemo(() => computeStats(data), [data]);
 
   useEffect(() => { saveLycee(data); }, [data]);
+
+  // Auto-actualisation : si les notes/plan sont modifiés dans un autre onglet
+  // ou une autre page, cette page se met à jour toute seule.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === LYCEE_STORAGE_KEY) setData(loadLycee());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   const { classe, serie, ville } = data;
   useEffect(() => {

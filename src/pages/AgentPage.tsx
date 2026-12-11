@@ -288,10 +288,25 @@ function buildReply(input: string, profile: Profile, goals: Goal[], applications
 export default function AgentPage({ profile, goals, applications, onAddGoal }: { profile: Profile; goals: Goal[]; applications: Application[]; onAddGoal: (g: Goal) => void }) {
   const { user } = useAuth();
   const isAdmin = Boolean(user?.isAdmin);
-  const lyceeInitial = (() => { try { return loadLycee(); } catch { return undefined; } })();
   const [messages, setMessages] = useState<Msg[]>([
-    { id: 'm1', role: 'agent', text: `Salut ${profile.firstName || ''} 👋 Je suis CapHorizon, ton conseiller d'orientation et ton soutien scolaire. Je peux t'aider à choisir une filière qui te ressemble, analyser tes notes, bâtir ton plan après le BAC, gérer ton stress d'examen, ou estimer un salaire réel en FCFA.${lyceeInitial?.classe ? ` Je vois que tu es en ${lyceeInitial.classe}${lyceeInitial.serie ? ` série ${lyceeInitial.serie}` : ''} — je peux m'appuyer sur tes notes, tes vœux et tes penchants de l'Espace Lycéen.` : ''} Qu'est-ce qui te préoccupe en ce moment ?` }
+    { id: 'm1', role: 'agent', text: `Salut ${profile.firstName ? `${profile.firstName} ` : ''}👋 Comment ça va ? T'es prêt à te lancer ? Dis-moi ce qui te préoccupe, je suis là pour t'aider.` }
   ]);
+  // Données live : le contexte se rafraîchit dès que notes/plan/profil changent
+  // (autre onglet, retour sur la page, mise à jour dans l'Espace Lycéen...).
+  const [lyceeVersion, setLyceeVersion] = useState(0);
+  useEffect(() => {
+    const bump = () => setLyceeVersion(v => v + 1);
+    const onStorage = (e: StorageEvent) => { if (e.key === 'caphorizon_lycee_v1' || e.key === 'caphorizon_v2') bump(); };
+    const onVis = () => { if (document.visibilityState === 'visible') bump(); };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('focus', bump);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('focus', bump);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
   const [input, setInput] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -374,6 +389,7 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
 
 
   const context = useMemo(() => {
+    void lyceeVersion; // recalcul à chaque actualisation des données
     const base = [
       { k: 'Objectif', v: profile.targetRole || '—' },
       { k: 'Ville', v: profile.city || '—' },
@@ -391,7 +407,7 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
       if (l.psycho.interets.length) extra.push({ k: 'Penchants', v: l.psycho.interets.slice(0, 3).map(id => labelOf(INTERETS, id)).join(', ') });
       return [...base, ...extra];
     } catch { return base; }
-  }, [profile]);
+  }, [profile, lyceeVersion]);
 
   const pageTabBtn = (key: typeof pageTab, label: string, icon: string) => (
     <button type="button" onClick={() => setPageTab(key)} className={`nb-btn ${pageTab === key ? 'primary' : ''}`} style={{ padding: '9px 14px' }} aria-pressed={pageTab === key}>

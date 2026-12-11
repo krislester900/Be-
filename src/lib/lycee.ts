@@ -35,6 +35,7 @@ export const DEFAULT_LYCEE: LyceeData = {
 };
 
 const KEY = 'caphorizon_lycee_v1';
+export const LYCEE_STORAGE_KEY = KEY;
 export function loadLycee(): LyceeData {
   try {
     const raw = localStorage.getItem(KEY);
