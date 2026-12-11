@@ -146,7 +146,7 @@ export async function getWikiSummary(question) {
   const query = cleanWikiQuery(question);
   if (query.length < 3) return null;
   const url = `https://fr.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exintro=1&redirects=1&format=json&titles=${encodeURIComponent(query)}`;
-  const d = await fetchJson(url);
+  const d = await fetchJson(url, 10000, 1);
   const pages = d?.query?.pages || {};
   const page = Object.values(pages)[0];
   const extract = String(page?.extract || '').replace(/\s+/g, ' ').trim();
@@ -182,7 +182,7 @@ export async function getLiveContext(lastUserText, profile, lycee) {
     if (wantsWeather(lastUserText)) {
       const city = detectCity(lastUserText, profile, lycee);
       let w = null;
-      for (let i = 0; i < 2 && !w; i++) {
+      for (let i = 0; i < 1 && !w; i++) {
         try { w = await getWeather(city); } catch { w = null; }
       }
       if (w) return w;

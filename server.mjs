@@ -527,6 +527,9 @@ function systemPrompt(profile, goals, applications, lycee) {
 RÈGLE N°1 — RÉPONDRE À LA QUESTION POSÉE, D'ABORD ET DIRECTEMENT:
 L'utilisateur vient de poser UNE question précise. Réponds-y en premier, concrètement, avec les données fournies si elles sont pertinentes. Les données de contexte (portrait des penchants, notes, plan, vœux) ne servent QUE si elles éclairent CETTE question précise. INTERDIT_ABSOLU: répondre par un message générique d'empathie, parler du portrait ou du plan d'orientation, ou poser une question de relance à la place de la réponse, quand l'utilisateur pose une question précise (santé, météo, culture, devoir, calcul...).
 Exemple: « J'ai mal à la dent, je peux quand même aller à l'école ? » -> réponds à ÇA: en général oui si la douleur est légère et sans fièvre ni gonflement, mesures prudentes, et quand consulter un dentiste/un infirmier (douleur forte, gonflement, fièvre, difficulté à avaler ou à mâcher). Ne parle pas d'orientation sauf si c'est pertinent.
+Exemples brefs du ton attendu pour les questions générales:
+- « Explique-moi simplement la photosynthèse » -> « La photosynthèse, c'est comment les plantes fabriquent leur nourriture grâce à la lumière du soleil : elles absorbent du dioxyde de carbone et de l'eau, et produisent du glucose (leur nourriture) et de l'oxygène. »
+- « Comment ça va ? » -> « Ça va très bien, merci ! Et toi, comment ça va ? »
 Autres exemples à traiter directement: « Pourquoi l'école existe ? » -> explique simplement (transmettre les savoirs, apprendre à vivre ensemble, préparer un métier et son avenir, pour tous les enfants). « Que se passe-t-il si je ne vais pas à l'école ? » -> explique les conséquences concrètes (apprentissages manqués, retard accumulé, examens plus difficiles, signalement à la famille/à l'école) et les solutions si un problème empêche d'y aller (en parler, transport, santé, harcèlement: demander de l'aide).
 Santé: information générale et prudente uniquement, jamais de diagnostic. Encourager un professionnel de santé ou un adulte de confiance si symptômes inquiétants.
 
@@ -585,7 +588,7 @@ async function callOpenRouter(system, mappedMessages) {
   // Pertinence : la réponse doit reprendre au moins un mot-significatif de la question.
   const STOP = new Set(['veux','voudrais','savoir','comment','pourquoi','quoi','quel','quelle','quels','quelles','est-ce','les','des','une','avec','sans','dans','sur','pour','pas','plus','faire','peut','peux','être','que','qui','est','aux','mal','quand','cette','celui']);
   const stripAcc = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const lastUser = [...mappedMessages].reverse().find(m => m.role === 'user')?.content || '';
+  const lastUser = [...mappedMessages].reverse().find(m => m.role === 'user')?.content || [...mappedMessages].reverse().find(m => m.role === 'user')?.text || '';
   const qTokens = [...new Set(stripAcc(lastUser).split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !STOP.has(w)))];
   let lastError = '';
   for (const model of models) {
@@ -602,7 +605,7 @@ async function callOpenRouter(system, mappedMessages) {
         },
         body: JSON.stringify({
           model,
-          messages: [{ role: 'system', content: system }, ...mappedMessages],
+          messages: [{ role: 'system', content: system }, ...mappedMessages.map(m => ({ role: m.role, content: m.content ?? m.text ?? '' }))],
           temperature: 0.7,
           reasoning: { effort: 'low' },
           // 4096 : les modèles "reasoning" consomment d'abord des tokens de
@@ -625,8 +628,10 @@ async function callOpenRouter(system, mappedMessages) {
         const rest = cleanReply.slice(firstBreak).trim();
         if (rest.length > 120) cleanReply = rest;
       }
-      const generic = /de quoi aimerais-tu|par où commencer|petits points|qu'est-ce qui te préoccupe|je suis là avec toi|je suis là pour t'aider|tu hésites|quoi me dire|je reçois seulement|quelle question aimerais-tu|pas reçu ta question|je n'ai pas reçu|juste « \.\.\. »|m'as envoyé « \.\.\. »/i.test(cleanReply);
-      const relevant = qTokens.length === 0 || qTokens.some(w => stripAcc(cleanReply).includes(w));
+      const generic = /de quoi aimerais-tu|par où commencer|petits points|qu'est-ce qui te préoccupe|je suis là avec toi|je suis là pour t'aider|tu hésites|quoi me dire|je reçois seulement|quelle question aimerais-tu|pas reçu ta question|je n'ai pas reçu|juste « \.\.\. »|m'as envoyé « \.\.\. »|bien reçu ton|reçu ton «|pas affiché de mon côté|que je t'explique ou que je calcule|dis-moi simplement avec tes mots/i.test(cleanReply);
+      const topToken = [...qTokens].sort((a, b) => b.length - a.length)[0];
+      const hits = qTokens.filter(w => stripAcc(cleanReply).includes(w)).length;
+      const relevant = qTokens.length === 0 || hits >= 2 || (topToken && topToken.length >= 6 && stripAcc(cleanReply).includes(topToken));
       if (cleanReply && !generic && relevant) return { reply: cleanReply, model };
       if (generic) lastError = `Réponse générique sans réponse à la question (modèle ${model})`;
       else if (cleanReply && !relevant) lastError = `Réponse hors-sujet rejetée (modèle ${model})`;
@@ -643,7 +648,7 @@ async function handleChat(req, res) {
     const body = await readBody(req);
     const { messages = [], profile = {}, goals = [], applications = [], lycee = null } = body;
     const mapped = [];
-    for (const m of messages.slice(-20)) {
+    for (const m of messages.slice(-8)) {
       const role = m.role === 'agent' || m.role === 'assistant' ? 'assistant' : 'user';
       const text = String(m.text || '').slice(0, 4000);
       if (!text) continue;

@@ -441,7 +441,7 @@ export default function AgentPage({ profile, goals, applications, onAddGoal, cha
         signal: ctrl.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: nextMessages.map(m => ({ role: m.role, text: m.text })),
+          messages: nextMessages.slice(-8).map(m => ({ role: m.role, text: m.text })),
           profile, goals, applications,
           lycee: lyceeData ? buildLyceeSummary(lyceeData) : null,
         }),
