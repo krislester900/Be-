@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 // (« Écran de Chargement & Transition ») : séquence de chargement avec
 // pourcentage, balayage diagonal cobalt/jaune, puis révélation du logo.
 // Adaptations : marque CapHorizon (au lieu de « Be »), logo local /logo.jpg,
-// boutons React (Rejouer / Entrer) au lieu des liens de la maquette.
+// bouton React Entrer au lieu des liens de la maquette.
 export default function LoadingPage({ onFinish }: { onFinish?: () => void }) {
   const [progress, setProgress] = useState(0);
   const [phase, setPhase] = useState<'loading' | 'wipe' | 'revealed'>('loading');
@@ -74,10 +74,6 @@ export default function LoadingPage({ onFinish }: { onFinish?: () => void }) {
           <span className="splash-top-label">Séquence d’ouverture • Mode Cinématique</span>
         </div>
         <div className="splash-top-right">
-          <button type="button" className="splash-btn yellow" onClick={start}>
-            <span className="material-symbols-outlined" style={{ fontSize: 20 }} aria-hidden="true">replay</span>
-            <span>Rejouer l’animation</span>
-          </button>
           <button type="button" className="splash-btn cobalt" onClick={finish}>
             <span>Entrer dans CapHorizon</span>
             <span className="material-symbols-outlined" style={{ fontSize: 20 }} aria-hidden="true">arrow_forward</span>
@@ -131,7 +127,7 @@ export default function LoadingPage({ onFinish }: { onFinish?: () => void }) {
 
       <footer className="splash-foot">
         <span>CAPHORIZON • ORIENTATION, EMPLOI &amp; BUDGET NET</span>
-        <span>Clique sur « Rejouer l’animation » pour tester la transition complète</span>
+        <span>Bienvenue sur CapHorizon</span>
       </footer>
     </div>
   );
