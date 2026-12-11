@@ -4,9 +4,10 @@ import type { Profile } from '../lib/types';
 import { uid } from '../lib/storage';
 import { useLycee } from '../hooks/useLycee';
 import { MATIERES, moyenneSujet, fmtNote } from '../lib/lycee';
+import type { LyceeData } from '../lib/lycee';
 
-export default function LyceeNotesPage({ profile, onProfileChange }: { profile: Profile; onProfileChange: (p: Profile) => void }) {
-  const { data, patch, stats } = useLycee(profile, onProfileChange);
+export default function LyceeNotesPage({ profile, onProfileChange, lycee, onLyceeChange }: { profile: Profile; onProfileChange: (p: Profile) => void; lycee?: LyceeData | null; onLyceeChange?: (l: LyceeData) => void }) {
+  const { data, patch, stats } = useLycee(profile, onProfileChange, lycee, onLyceeChange);
   const [newMatiere, setNewMatiere] = useState('');
   const [newCoef, setNewCoef] = useState(1);
   const [noteInputs, setNoteInputs] = useState<Record<string, string>>({});

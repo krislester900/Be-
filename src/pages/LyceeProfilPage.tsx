@@ -7,17 +7,20 @@ import {
   INTERETS, VALEURS, STYLES, ENVIRONNEMENTS,
   scorePistes, buildPortrait, type LyceePsycho,
 } from '../lib/lycee';
+import type { LyceeData } from '../lib/lycee';
 
 /**
  * « Qui es-tu ? » — orientation à partir des penchants, des valeurs et des
  * notes, racontée en phrases humaines (pas un score robotique).
  */
-export default function LyceeProfilPage({ profile, onProfileChange, onAddGoal }: {
+export default function LyceeProfilPage({ profile, onProfileChange, onAddGoal, lycee, onLyceeChange }: {
   profile: Profile;
   onProfileChange: (p: Profile) => void;
   onAddGoal?: (g: Goal) => void;
+  lycee?: LyceeData | null;
+  onLyceeChange?: (l: LyceeData) => void;
 }) {
-  const { data, patch, stats } = useLycee(profile, onProfileChange);
+  const { data, patch, stats } = useLycee(profile, onProfileChange, lycee, onLyceeChange);
   const psycho = data.psycho;
   const portrait = buildPortrait(data, stats);
   const pistes = scorePistes(data, stats);

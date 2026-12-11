@@ -3,9 +3,10 @@ import type { Profile } from '../lib/types';
 import { useLycee } from '../hooks/useLycee';
 import LyceeWhoForm from '../components/LyceeWhoForm';
 import { fmtNote, JALONS } from '../lib/lycee';
+import type { LyceeData } from '../lib/lycee';
 
-export default function LyceePage({ profile, onProfileChange }: { profile: Profile; onProfileChange: (p: Profile) => void }) {
-  const { data, patch, stats } = useLycee(profile, onProfileChange);
+export default function LyceePage({ profile, onProfileChange, lycee, onLyceeChange }: { profile: Profile; onProfileChange: (p: Profile) => void; lycee?: LyceeData | null; onLyceeChange?: (l: LyceeData) => void }) {
+  const { data, patch, stats } = useLycee(profile, onProfileChange, lycee, onLyceeChange);
   const jalons = JALONS.filter(j => j.classes.includes('Toutes') || (data.classe && j.classes.includes(data.classe)));
   const faits = jalons.filter(j => data.jalonsFaits.includes(j.id)).length;
 

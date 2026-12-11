@@ -4,17 +4,20 @@ import type { Goal, Profile } from '../lib/types';
 import { uid } from '../lib/storage';
 import { useLycee } from '../hooks/useLycee';
 import { JALONS } from '../lib/lycee';
+import type { LyceeData } from '../lib/lycee';
 import Section from '../components/Section';
 import NbSelect from '../components/NbSelect';
 
 const PRIORITES = ['Choix 1', 'Choix 2', 'Choix 3', 'À confirmer'];
 
-export default function LyceePlansPage({ profile, onProfileChange, onAddGoal }: {
+export default function LyceePlansPage({ profile, onProfileChange, onAddGoal, lycee, onLyceeChange }: {
   profile: Profile;
   onProfileChange: (p: Profile) => void;
   onAddGoal?: (g: Goal) => void;
+  lycee?: LyceeData | null;
+  onLyceeChange?: (l: LyceeData) => void;
 }) {
-  const { data, patch } = useLycee(profile, onProfileChange);
+  const { data, patch } = useLycee(profile, onProfileChange, lycee, onLyceeChange);
   const [voeuTitre, setVoeuTitre] = useState('');
   const [voeuPriorite, setVoeuPriorite] = useState('Choix 1');
 

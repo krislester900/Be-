@@ -372,13 +372,15 @@ async function handleUnlinkAccount(req, res) {
 /* ---------- STATE ---------- */
 async function handleGetState(req, res) {
   const user = requireAuth(req, res); if (!user) return;
-  const row = db.prepare('SELECT profile_json,goals_json,applications_json,cv_style_json,updated_at FROM user_state WHERE user_id=?').get(user.id);
+  const row = db.prepare('SELECT profile_json,goals_json,applications_json,cv_style_json,lycee_json,chat_json,updated_at FROM user_state WHERE user_id=?').get(user.id);
   if (!row) return json(res, 200, { state: null });
   return json(res, 200, { state: {
     profile: safeParse(row.profile_json, {}),
     goals: safeParse(row.goals_json, []),
     applications: safeParse(row.applications_json, []),
     cvStyle: safeParse(row.cv_style_json, { template:'moderne', accent:'#0047FF' }),
+    lycee: safeParse(row.lycee_json, {}),
+    chatMessages: safeParse(row.chat_json, []),
     updatedAt: row.updated_at,
   }});
 }
@@ -391,13 +393,19 @@ async function handlePutState(req, res) {
   const goals = Array.isArray(body.goals) ? body.goals : [];
   const applications = Array.isArray(body.applications) ? body.applications : [];
   const cvStyle = body.cvStyle && typeof body.cvStyle === 'object' ? body.cvStyle : { template:'moderne', accent:'#0047FF' };
+  const lycee = body.lycee && typeof body.lycee === 'object' ? body.lycee : {};
+  const chatMessages = (Array.isArray(body.chatMessages) ? body.chatMessages : [])
+    .filter(m => m && (m.role === 'user' || m.role === 'agent') && typeof m.text === 'string')
+    .slice(-80)
+    .map(m => ({ id: String(m.id || '').slice(0, 40), role: m.role, text: m.text.slice(0, 4000) }));
   const now = new Date().toISOString();
   db.prepare(`
-    INSERT INTO user_state (user_id,profile_json,goals_json,applications_json,cv_style_json,updated_at)
-    VALUES (?,?,?,?,?,?)
+    INSERT INTO user_state (user_id,profile_json,goals_json,applications_json,cv_style_json,lycee_json,chat_json,updated_at)
+    VALUES (?,?,?,?,?,?,?,?)
     ON CONFLICT(user_id) DO UPDATE SET profile_json=excluded.profile_json, goals_json=excluded.goals_json,
-      applications_json=excluded.applications_json, cv_style_json=excluded.cv_style_json, updated_at=excluded.updated_at
-  `).run(user.id, JSON.stringify(profile), JSON.stringify(goals), JSON.stringify(applications), JSON.stringify(cvStyle), now);
+      applications_json=excluded.applications_json, cv_style_json=excluded.cv_style_json,
+      lycee_json=excluded.lycee_json, chat_json=excluded.chat_json, updated_at=excluded.updated_at
+  `).run(user.id, JSON.stringify(profile), JSON.stringify(goals), JSON.stringify(applications), JSON.stringify(cvStyle), JSON.stringify(lycee), JSON.stringify(chatMessages), now);
   return json(res, 200, { ok: true, updatedAt: now });
 }
 
@@ -514,7 +522,7 @@ function systemPrompt(profile, goals, applications, lycee) {
   const appsPrompt = (Array.isArray(applications) ? applications : []).slice(0, 25).map(a => ({
     role: clampStr(String(a?.role || ''), 120), company: clampStr(String(a?.company || ''), 120), city: clampStr(String(a?.city || ''), 80), status: a?.status, salary: a?.salary || 0,
   }));
-  return `Tu es CapHorizon, psychologue scolaire et conseiller d'orientation expert des élèves et étudiants de Côte d'Ivoire. Tu accompagnes des lycéens (Seconde, Première, Terminale, séries A1-A2-B-C-D-E-F-G-H) et des étudiants/chercheurs d'emploi, avec chaleur et exigence bienveillante.
+  return `Tu es CapHorizon, psychologue scolaire et conseiller d'orientation expert des élèves et étudiants de Côte d'Ivoire. Tu accompagnes trois publics, avec chaleur et exigence bienveillante : les lycéens (Seconde, Première, Terminale, séries A1-A2-B-C-D-E-F-G-H — orientation, notes, examens BEPC/BAC), les étudiants (licence, BTS, grandes écoles — suivi semestriel, compétences, stages, transition professionnelle) et les travailleurs/chercheurs d'emploi (insertion, évolution, reconversion, négociation salariale). Adapte ton accompagnement au public de la personne selon ses données.
 
 RÈGLE N°1 — RÉPONDRE À LA QUESTION POSÉE, D'ABORD ET DIRECTEMENT:
 L'utilisateur vient de poser UNE question précise. Réponds-y en premier, concrètement, avec les données fournies si elles sont pertinentes. Les données de contexte (portrait des penchants, notes, plan, vœux) ne servent QUE si elles éclairent CETTE question précise. INTERDIT_ABSOLU: répondre par un message générique d'empathie, parler du portrait ou du plan d'orientation, ou poser une question de relance à la place de la réponse, quand l'utilisateur pose une question précise (santé, météo, culture, devoir, calcul...).

@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Profile, Goal, Application } from '../lib/types';
-import { uid } from '../lib/storage';
+import { uid, type ChatMessage } from '../lib/storage';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { executeAgentSkill } from '../lib/agentSkills';
 import { NavLink } from 'react-router-dom';
 import {
   loadLycee, saveLycee, computeStats, buildPortrait, JALONS, INTERETS, VALEURS, STYLES, ENVIRONNEMENTS,
-  moyenneSujet, fmtNote, scorePistes, type LyceeData,
+  moyenneSujet, fmtNote, scorePistes, stripAccents, type LyceeData,
 } from '../lib/lycee';
 
 type Msg = { id: string; role: 'user' | 'agent'; text: string };
@@ -320,13 +320,21 @@ function buildReply(input: string, profile: Profile, goals: Goal[], applications
   ].join('\n');
 }
 
-export default function AgentPage({ profile, goals, applications, onAddGoal }: { profile: Profile; goals: Goal[]; applications: Application[]; onAddGoal: (g: Goal) => void }) {
+export default function AgentPage({ profile, goals, applications, onAddGoal, chatMessages, onChatMessagesChange }: { profile: Profile; goals: Goal[]; applications: Application[]; onAddGoal: (g: Goal) => void; chatMessages?: ChatMessage[]; onChatMessagesChange?: (m: ChatMessage[]) => void }) {
   const { user } = useAuth();
   const isAdmin = Boolean(user?.isAdmin);
   const welcomeMsg = (): Msg => ({ id: 'm1', role: 'agent', text: `Salut ${profile.firstName ? `${profile.firstName} ` : ''}👋 Comment ça va ? T'es prêt à te lancer ? Dis-moi ce qui te préoccupe, je suis là pour t'aider.` });
-  const [messages, setMessages] = useState<Msg[]>(() => loadChatSaved() ?? [welcomeMsg()]);
+  const [messages, setMessages] = useState<Msg[]>(() => loadChatSaved() ?? (chatMessages && chatMessages.length ? chatMessages : [welcomeMsg()]));
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  useEffect(() => {
+    if (chatMessages && chatMessages.length > messagesRef.current.length) setMessages(chatMessages);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatMessages]);
   useEffect(() => {
     try { localStorage.setItem(CHAT_KEY, JSON.stringify(messages.slice(-80))); } catch {}
+    onChatMessagesChange?.(messages.slice(-80) as ChatMessage[]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages]);
   function clearChat() {
     if (!window.confirm('Effacer toute la conversation avec l’agent ? Tes autres données (profil, notes, plan) ne sont pas touchées.')) return;
@@ -366,17 +374,28 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
   }, [messages, loading, pageTab]);
 
   const lyceeDataMemo = (() => { try { return loadLycee(); } catch { return undefined; } })();
-  const quick = [
-    ...(lyceeDataMemo?.matieres.length ? ['Analyse mes notes'] : []),
-    ...(lyceeDataMemo?.classe ? ['Fais-moi un plan après le BAC'] : []),
-    ...(lyceeDataMemo?.psycho.interets.length ? ['Fais mon portrait'] : []),
-    'Quelle orientation pour moi ?',
-    'Quel temps fait-il à Abidjan ?',
-    'Je stresse avant les examens',
-    'Prépare-moi à un entretien',
-    'Estime mon salaire réel',
-    'Comment améliorer mon CV ?',
-  ].slice(0, 7);
+  // Public détecté depuis les données à jour : lycéen, étudiant ou travailleur.
+  const audience = ((): 'lycée' | 'étudiant' | 'travailleur' | 'inconnu' => {
+    const txt = stripAccents(`${profile.diploma || ''} ${lyceeDataMemo?.classe || ''} ${lyceeDataMemo?.serie || ''}`);
+    if (lyceeDataMemo?.classe || /seconde|premiere|terminale|\b(3e|4e|5e|6e)\b|lycee/.test(txt)) return 'lycée';
+    if (/licence|master|bts|dut|universit|grande ecole|ecole d|prepa|doctorat|etudiant/.test(txt)) return 'étudiant';
+    if (profile.targetRole || profile.targetSalary > 0) return 'travailleur';
+    return 'inconnu';
+  })();
+  const quick = audience === 'étudiant'
+    ? ['Fais le point sur mon semestre', 'Trouve un stage près de chez moi', 'Compare deux offres (salaires)', 'Prépare-moi à un entretien', 'Estime mon salaire réel', 'Quelles compétences acquérir ?']
+    : audience === 'travailleur'
+    ? ['Trouve des offres pour moi', 'Compare deux offres (salaires)', 'Rédige une lettre de motivation', 'Prépare-moi à un entretien', 'Estime mon salaire réel', 'Fais mon plan de carrière 3 6 12 mois']
+    : [
+        ...(lyceeDataMemo?.matieres.length ? ['Analyse mes notes'] : []),
+        ...(lyceeDataMemo?.classe ? ['Fais-moi un plan après le BAC'] : []),
+        ...(lyceeDataMemo?.psycho.interets.length ? ['Fais mon portrait'] : []),
+        'Quelle orientation pour moi ?',
+        'Quel temps fait-il à Abidjan ?',
+        'Je stresse avant les examens',
+        'Prépare-moi à un entretien',
+        'Estime mon salaire réel',
+      ].slice(0, 7);
 
   async function send(text: string) {
     const value = text.trim();
@@ -453,7 +472,9 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
 
   const context = useMemo(() => {
     void lyceeVersion; // recalcul à chaque actualisation des données
+    void audience;
     const base = [
+      ...(audience !== 'inconnu' ? [{ k: 'Profil', v: audience === 'lycée' ? 'Lycéen(ne)' : audience === 'étudiant' ? 'Étudiant(e)' : 'Travailleur / chercheur d’emploi' }] : []),
       { k: 'Objectif', v: profile.targetRole || '—' },
       { k: 'Ville', v: profile.city || '—' },
       { k: 'Salaire visé', v: profile.targetSalary ? `${profile.targetSalary.toLocaleString('fr-FR')} FCFA/mois` : '—' },

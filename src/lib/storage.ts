@@ -1,4 +1,7 @@
 import type { Profile, Goal, Application, CVStyle } from './types';
+import { DEFAULT_LYCEE, LYCEE_STORAGE_KEY, type LyceeData } from './lycee';
+
+export type ChatMessage = { id: string; role: 'user' | 'agent'; text: string };
 
 // v2: intentionally new key so old mock/demo data saved under v1 is discarded (empty by default)
 const KEY = 'caphorizon_v2';
@@ -10,6 +13,8 @@ export interface AppState {
   applications: Application[];
   cvStyle: CVStyle;
   onboarded: boolean;
+  lycee: LyceeData;
+  chatMessages: ChatMessage[];
 }
 
 export const defaultProfile: Profile = {
@@ -53,6 +58,8 @@ export const defaultState: AppState = {
   applications: defaultApplications,
   cvStyle: { template: 'moderne', accent: '#0047FF' },
   onboarded: false,
+  lycee: JSON.parse(JSON.stringify(DEFAULT_LYCEE)),
+  chatMessages: [],
 };
 
 export function loadState(): AppState {
@@ -68,6 +75,17 @@ export function loadState(): AppState {
       cvStyle: { ...defaultState.cvStyle, ...(parsed.cvStyle || {}) },
       goals: Array.isArray(parsed.goals) ? parsed.goals : defaultState.goals,
       applications: Array.isArray(parsed.applications) ? parsed.applications : defaultState.applications,
+      lycee: {
+        ...JSON.parse(JSON.stringify(DEFAULT_LYCEE)),
+        ...(parsed.lycee || {}),
+        psycho: { ...DEFAULT_LYCEE.psycho, ...(parsed.lycee?.psycho || {}) },
+        matieres: Array.isArray(parsed.lycee?.matieres) ? parsed.lycee.matieres : [],
+        jalonsFaits: Array.isArray(parsed.lycee?.jalonsFaits) ? parsed.lycee.jalonsFaits : [],
+        voeux: Array.isArray(parsed.lycee?.voeux) ? parsed.lycee.voeux : [],
+      },
+      chatMessages: Array.isArray(parsed.chatMessages)
+        ? parsed.chatMessages.filter((m: any) => m && (m.role === 'user' || m.role === 'agent') && typeof m.text === 'string').slice(-80)
+        : [],
     };
   } catch {
     return defaultState;
@@ -80,6 +98,8 @@ export function saveState(state: AppState) {
 
 export function clearSavedState() {
   localStorage.removeItem(KEY);
+  localStorage.removeItem(LYCEE_STORAGE_KEY);
+  localStorage.removeItem('caphorizon_chat_v1');
   OLD_KEYS.forEach(k => localStorage.removeItem(k));
 }
 

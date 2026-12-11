@@ -71,6 +71,10 @@ export function openDb(dataDir) {
     );
     CREATE INDEX IF NOT EXISTS idx_jobs_company ON company_jobs(company);
   `);
+  // Migration : données lycée + historique du chat synchronisés (temps réel multi-appareils)
+  const stateCols = db.prepare("PRAGMA table_info(user_state)").all().map(r => r.name);
+  if (!stateCols.includes('lycee_json')) db.exec("ALTER TABLE user_state ADD COLUMN lycee_json TEXT DEFAULT '{}'");
+  if (!stateCols.includes('chat_json')) db.exec("ALTER TABLE user_state ADD COLUMN chat_json TEXT DEFAULT '[]'");
   return db;
 }
 
