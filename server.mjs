@@ -504,10 +504,10 @@ ${JSON.stringify(applications || [], null, 2)}`;
 }
 
 async function callOpenRouter(system, mappedMessages) {
-  // Modèle choisi dans .env, puis repli sur le routeur gratuit d'OpenRouter
-  // (openrouter/free choisit un modèle gratuit disponible : robuste si le
-  // modèle principal est saturé ou retiré du catalogue gratuit).
-  const models = [...new Set([OPENROUTER_MODEL, 'openrouter/free'].filter(Boolean))];
+  // Modèle choisi dans .env, puis Muse Ember (gratuit, rapide en chat),
+  // puis le routeur gratuit d'OpenRouter (si le modèle principal est
+  // saturé ou retiré du catalogue gratuit).
+  const models = [...new Set([OPENROUTER_MODEL, 'meta/muse-ember-1.1:free', 'openrouter/free'].filter(Boolean))];
   let lastError = '';
   for (const model of models) {
     try {
@@ -522,7 +522,9 @@ async function callOpenRouter(system, mappedMessages) {
           model,
           messages: [{ role: 'system', content: system }, ...mappedMessages],
           temperature: 0.7,
-          max_tokens: 1500,
+          // 4096 : les modèles "reasoning" consomment d'abord des tokens de
+          // réflexion ; avec trop peu, ils répondent à vide.
+          max_tokens: 4096,
         }),
       });
       const data = await r.json().catch(() => ({}));
@@ -531,7 +533,7 @@ async function callOpenRouter(system, mappedMessages) {
         continue;
       }
       const reply = data?.choices?.[0]?.message?.content?.trim() || '';
-      if (reply) return reply;
+      if (reply) return { reply, model };
       lastError = `Réponse vide (modèle ${model})`;
     } catch (e) {
       lastError = String(e?.message || e);
@@ -560,8 +562,8 @@ async function handleChat(req, res) {
 
     if (provider === 'openrouter') {
       try {
-        const reply = await callOpenRouter(system, mapped);
-        return json(res, 200, { reply, provider, model: OPENROUTER_MODEL });
+        const { reply, model: usedModel } = await callOpenRouter(system, mapped);
+        return json(res, 200, { reply, provider, model: usedModel });
       } catch (e) {
         return json(res, 200, { reply: null, error: 'AI_ERROR', message: String(e?.message || e) });
       }
