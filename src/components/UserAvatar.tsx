@@ -21,7 +21,8 @@ export default function UserAvatar({
     flexShrink: 0, objectFit: 'cover', background: '#fff', display: 'block',
   };
   if (src) {
-    return <img src={src} alt="Photo de profil" style={base} />;
+    const ring = profile?.avatarColor ? { boxShadow: `0 0 0 2px #fff, 0 0 0 4px ${profile.avatarColor}` } : {};
+    return <img src={src} alt="Photo de profil" style={{ ...base, ...ring }} />;
   }
   const initials = (
     (profile?.firstName?.[0] || user?.name?.[0] || 'C') +

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
@@ -15,10 +16,17 @@ import LyceePlansPage from './pages/LyceePlansPage';
 import LyceeProfilPage from './pages/LyceeProfilPage';
 import { useAppState } from './hooks/useAppState';
 import { useAuth } from './lib/auth';
+import LoadingPage from './components/LoadingPage';
 
 export default function App() {
   const { user } = useAuth();
   const [state, setState] = useAppState(user);
+  const [booted, setBooted] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setBooted(true), 1100);
+    return () => clearTimeout(t);
+  }, []);
+  if (!booted) return <LoadingPage />;
 
   return (
     <Routes>

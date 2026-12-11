@@ -8,7 +8,10 @@ import UserAvatar from '../components/UserAvatar';
 import { fileToAvatarDataUrl } from '../lib/photo';
 import { defaultState, clearSavedState } from '../lib/storage';
 
-const AVATAR_COLORS = ['#0047FF', '#111111', '#FF5A5F', '#7C3AED', '#116B54', '#B7791F'];
+const AVATAR_COLORS: Array<{ hex: string; nom: string }> = [
+  { hex: '#0047FF', nom: 'Bleu' }, { hex: '#111111', nom: 'Noir' }, { hex: '#FF5A5F', nom: 'Corail' },
+  { hex: '#7C3AED', nom: 'Violet' }, { hex: '#116B54', nom: 'Vert' }, { hex: '#B7791F', nom: 'Doré' },
+];
 type Tab = 'profil' | 'budget' | 'comptes';
 
 export default function ProfilePage({ profile, onChange }: { profile: Profile; onChange: (p: Profile) => void }) {
@@ -38,6 +41,12 @@ export default function ProfilePage({ profile, onChange }: { profile: Profile; o
     setSkillInput('');
   }
   function removeSkill(s: string) { set('skills', form.skills.filter(x => x !== s)); }
+
+  function pickAvatarColor(hex: string) {
+    set('avatarColor', hex);
+    // Application immédiate partout (menu, en-tête, CV) sans attendre « Enregistrer ».
+    onChange({ ...profile, avatarColor: hex });
+  }
 
   async function handlePhoto(file: File | null) {
     if (!file) return;
@@ -127,12 +136,20 @@ export default function ProfilePage({ profile, onChange }: { profile: Profile; o
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => { handlePhoto(e.target.files?.[0] || null); e.target.value = ''; }} aria-label="Choisir une photo de profil" />
             {photoError && <p style={{ color: '#BA1A1A', fontSize: 13, fontWeight: 600, margin: '8px 0 0' }}>{photoError}</p>}
             <div style={{ marginTop: 12 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#434657', marginBottom: 6 }}>Couleur de tes initiales</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#434657', marginBottom: 6 }}>Ta couleur (initiales et anneau de la photo)</div>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
-                {AVATAR_COLORS.map(c => (
-                  <button key={c} type="button" aria-label={`Couleur ${c}`} aria-pressed={form.avatarColor === c} onClick={() => set('avatarColor', c)}
-                    style={{ width: 30, height: 30, borderRadius: '50%', border: '2px solid #111', background: c, cursor: 'pointer', boxShadow: form.avatarColor === c ? '0 0 0 2px #fff, 0 0 0 4px #111' : '2px 2px 0 #111', padding: 0 }} />
-                ))}
+                {AVATAR_COLORS.map(c => {
+                  const sel = form.avatarColor === c.hex;
+                  return (
+                    <button key={c.hex} type="button" aria-label={`Couleur ${c.nom}`} aria-pressed={sel} onClick={() => pickAvatarColor(c.hex)}
+                      style={{ width: 36, height: 36, borderRadius: '50%', border: '2px solid #111', background: c.hex, cursor: 'pointer', boxShadow: sel ? '0 0 0 2px #fff, 0 0 0 4px #111' : '2px 2px 0 #111', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
+                      {sel && <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">check</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              <div style={{ fontSize: 12, color: '#434657', marginTop: 6 }}>
+                Couleur choisie : <strong>{AVATAR_COLORS.find(c => c.hex === form.avatarColor)?.nom || 'Bleu'}</strong> — appliquée aussitôt, partout.
               </div>
             </div>
           </div>
