@@ -163,7 +163,7 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
       } else {
         // fallback local si pas de clé / erreur
         const reason = data?.error === 'NO_API_KEY'
-          ? "Mode conseil local (clé Gemini non configurée côté serveur)."
+          ? "Mode conseil local (aucune clé IA configurée côté serveur)."
           : (data?.message ? `Mode conseil local (${data.message})` : "Mode conseil local.");
         const fallback = buildReply(value, profile, goals, applications);
         setMessages(m => [...m, { id: uid('m'), role: 'agent', text: `${fallback}\n\n—\n_${reason}_` }]);
@@ -196,12 +196,12 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
 
       {showKey && (
         <section className="nb-card" style={{padding:20, background:'#FFFDF0'}}>
-          <h3 style={{margin:'0 0 6px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Connexion à l’IA (Gemini)</h3>
+          <h3 style={{margin:'0 0 6px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Connexion IA de l’agent</h3>
           <p style={{margin:'0 0 12px', color:'#434657', fontSize:14}}>
-            L’agent utilise maintenant une IA hébergée en ligne (Gemini) via le serveur. La clé API est lue côté serveur (variable <code>GEMINI_API_KEY</code>) et n’est jamais exposée dans le navigateur. Sans clé configurée, l’agent bascule en mode conseil local (règles).
+            L’agent utilise une IA hébergée via le serveur : par défaut <strong>OpenRouter</strong> (modèles gratuits performants), sinon Gemini. La clé reste côté serveur (<code>OPENROUTER_API_KEY</code> dans le fichier <code>.env</code>) et n’est jamais exposée dans le navigateur. Sans clé, l’agent bascule en mode conseil local (règles intégrées).
           </p>
           <div className="nb-card-sm" style={{padding:12, boxShadow:'none', background:'#fff'}}>
-            <div style={{fontSize:13, color:'#333'}}><strong>Pour activer Gemini :</strong> lance le serveur avec <code>GEMINI_API_KEY=ta_clé</code> (côté serveur). Modèle par défaut : <code>gemini-2.0-flash</code> (modifiable via <code>GEMINI_MODEL</code>).</div>
+            <div style={{fontSize:13, color:'#333'}}><strong>Pour activer l’IA :</strong> crée une clé gratuite sur <strong>openrouter.ai</strong>, puis mets <code>OPENROUTER_API_KEY=sk-or-...</code> dans le fichier <code>.env</code> du serveur et redémarre-le. Modèle par défaut : <code>nvidia/nemotron-3-ultra-550b-a55b:free</code> (modifiable via <code>OPENROUTER_MODEL</code>). Alternative : <code>GEMINI_API_KEY</code> (Google AI Studio).</div>
           </div>
         </section>
       )}

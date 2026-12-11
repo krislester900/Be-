@@ -28,6 +28,22 @@ const PORT = Number(process.env.PORT || 4174);
 const HOST = process.env.HOST || '127.0.0.1';
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+// OpenRouter (recommandé pour démarrer) : un seul endpoint compatible OpenAI
+// pour des centaines de modèles, dont des gratuits performants (suffixe :free).
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || '';
+const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b:free';
+const AI_PROVIDER = (process.env.AI_PROVIDER || 'auto').toLowerCase(); // auto | openrouter | gemini
+function activeAiProvider() {
+  if (AI_PROVIDER === 'openrouter' && OPENROUTER_API_KEY) return 'openrouter';
+  if (AI_PROVIDER === 'gemini' && GEMINI_API_KEY) return 'gemini';
+  if (OPENROUTER_API_KEY) return 'openrouter';
+  if (GEMINI_API_KEY) return 'gemini';
+  return null;
+}
+function activeAiModel() {
+  const p = activeAiProvider();
+  return p === 'openrouter' ? OPENROUTER_MODEL : p === 'gemini' ? GEMINI_MODEL : OPENROUTER_MODEL;
+}
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || '';
@@ -487,23 +503,74 @@ CANDIDATURES:
 ${JSON.stringify(applications || [], null, 2)}`;
 }
 
+async function callOpenRouter(system, mappedMessages) {
+  // Modèle choisi dans .env, puis repli sur le routeur gratuit d'OpenRouter
+  // (openrouter/free choisit un modèle gratuit disponible : robuste si le
+  // modèle principal est saturé ou retiré du catalogue gratuit).
+  const models = [...new Set([OPENROUTER_MODEL, 'openrouter/free'].filter(Boolean))];
+  let lastError = '';
+  for (const model of models) {
+    try {
+      const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${OPENROUTER_API_KEY}`,
+          'Content-Type': 'application/json',
+          'X-Title': 'CapHorizon',
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'system', content: system }, ...mappedMessages],
+          temperature: 0.7,
+          max_tokens: 1500,
+        }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        lastError = data?.error?.message || `Erreur OpenRouter (${r.status}, modèle ${model})`;
+        continue;
+      }
+      const reply = data?.choices?.[0]?.message?.content?.trim() || '';
+      if (reply) return reply;
+      lastError = `Réponse vide (modèle ${model})`;
+    } catch (e) {
+      lastError = String(e?.message || e);
+    }
+  }
+  throw new Error(lastError || 'OpenRouter indisponible');
+}
+
 async function handleChat(req, res) {
   try {
     const body = await readBody(req);
     const { messages = [], profile = {}, goals = [], applications = [] } = body;
-    if (!GEMINI_API_KEY) {
-      return json(res, 200, { reply: null, error: 'NO_API_KEY', message: "Aucune clé GEMINI_API_KEY configurée côté serveur." });
+    const provider = activeAiProvider();
+    if (!provider) {
+      return json(res, 200, { reply: null, error: 'NO_API_KEY', message: "Aucune clé IA configurée côté serveur (OPENROUTER_API_KEY ou GEMINI_API_KEY dans .env)." });
     }
     const system = systemPrompt(profile, goals, applications);
-    const contents = [];
+    const mapped = [];
     for (const m of messages.slice(-20)) {
-      const role = m.role === 'agent' || m.role === 'assistant' ? 'model' : 'user';
+      const role = m.role === 'agent' || m.role === 'assistant' ? 'assistant' : 'user';
       const text = String(m.text || '').slice(0, 4000);
       if (!text) continue;
-      contents.push({ role, parts: [{ text }] });
+      mapped.push({ role, text });
     }
-    if (contents.length === 0) return json(res, 400, { error: 'EMPTY', message: 'Message vide.' });
+    if (mapped.length === 0) return json(res, 400, { error: 'EMPTY', message: 'Message vide.' });
 
+    if (provider === 'openrouter') {
+      try {
+        const reply = await callOpenRouter(system, mapped);
+        return json(res, 200, { reply, provider, model: OPENROUTER_MODEL });
+      } catch (e) {
+        return json(res, 200, { reply: null, error: 'AI_ERROR', message: String(e?.message || e) });
+      }
+    }
+
+    const contents = mapped.map(m => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.text }],
+    }));
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
     const payload = { systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { temperature: 0.7, maxOutputTokens: 800 } };
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
@@ -514,7 +581,7 @@ async function handleChat(req, res) {
     }
     const reply = data?.candidates?.[0]?.content?.parts?.map(p => p.text).filter(Boolean).join('\n') || '';
     if (!reply) return json(res, 200, { reply: null, error: 'EMPTY_REPLY', message: 'Réponse vide du modèle.' });
-    return json(res, 200, { reply });
+    return json(res, 200, { reply, provider, model: GEMINI_MODEL });
   } catch (e) {
     return json(res, 200, { reply: null, error: 'SERVER_ERROR', message: String(e.message || e) });
   }
@@ -536,7 +603,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = req.url || '/';
     if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Origin': process.env.CORS_ORIGIN || '', 'Access-Control-Allow-Credentials':'true', 'Access-Control-Allow-Headers':'Content-Type', 'Access-Control-Allow-Methods':'GET,POST,PUT,OPTIONS' }); return res.end(); }
-    if (req.method === 'GET' && url === '/api/health') return json(res, 200, { ok: true, hasKey: Boolean(GEMINI_API_KEY), model: GEMINI_MODEL, auth: true, db: true, oauth: { google: Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET), linkedin: Boolean(LINKEDIN_CLIENT_ID && LINKEDIN_CLIENT_SECRET) } });
+    if (req.method === 'GET' && url === '/api/health') return json(res, 200, { ok: true, hasKey: Boolean(activeAiProvider()), provider: activeAiProvider(), model: activeAiModel(), ai: { provider: activeAiProvider(), model: activeAiModel(), openrouter: Boolean(OPENROUTER_API_KEY), gemini: Boolean(GEMINI_API_KEY) }, auth: true, db: true, oauth: { google: Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET), linkedin: Boolean(LINKEDIN_CLIENT_ID && LINKEDIN_CLIENT_SECRET) } });
     if (req.method === 'POST' && url.startsWith('/api/chat')) return await handleChat(req, res);
     if (req.method === 'POST' && url === '/api/auth/register') return await handleRegister(req, res);
     if (req.method === 'POST' && url === '/api/auth/login') return await handleLogin(req, res);
@@ -573,7 +640,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`CapHorizon server running at http://${HOST}:${PORT}`);
-  console.log(`Gemini key: ${GEMINI_API_KEY ? 'configurée' : 'MANQUANTE (GEMINI_API_KEY)'}`);
+  console.log(`IA agent: ${activeAiProvider() ? `${activeAiProvider()} / ${activeAiModel()}` : 'AUCUNE CLÉ (mode conseil local) — renseigner OPENROUTER_API_KEY dans .env'}`);
   console.log(`DB: ${path.join(DATA_DIR, 'caphorizon.db')}`);
   // Rafraîchir les offres des entreprises en arrière-plan au démarrage.
   refreshCompanyJobs().then(s => console.log('Offres entreprises:', JSON.stringify(s))).catch(e => console.log('Offres entreprises: erreur', e?.message));
