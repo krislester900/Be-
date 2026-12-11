@@ -617,12 +617,20 @@ async function callOpenRouter(system, mappedMessages) {
         continue;
       }
       const reply = data?.choices?.[0]?.message?.content?.trim() || '';
-      const generic = /de quoi aimerais-tu|par où commencer|petits points|qu'est-ce qui te préoccupe|je suis là avec toi|je suis là pour t'aider|tu hésites|quoi me dire|je reçois seulement|quelle question aimerais-tu/i.test(reply);
-      const relevant = qTokens.length === 0 || qTokens.some(w => stripAcc(reply).includes(w));
-      if (reply && !generic && relevant) return { reply, model };
+      // Nettoyage d'abord : si l'accroche prétend que la question n'est pas arrivée
+      // mais que la suite répond vraiment, on retire l'accroche au lieu de tout jeter.
+      let cleanReply = reply;
+      const firstBreak = cleanReply.indexOf('\n\n');
+      if (firstBreak > 0 && /envoyé « \.\.\. »|pas reçu/i.test(cleanReply.slice(0, firstBreak))) {
+        const rest = cleanReply.slice(firstBreak).trim();
+        if (rest.length > 120) cleanReply = rest;
+      }
+      const generic = /de quoi aimerais-tu|par où commencer|petits points|qu'est-ce qui te préoccupe|je suis là avec toi|je suis là pour t'aider|tu hésites|quoi me dire|je reçois seulement|quelle question aimerais-tu|pas reçu ta question|je n'ai pas reçu|juste « \.\.\. »|m'as envoyé « \.\.\. »/i.test(cleanReply);
+      const relevant = qTokens.length === 0 || qTokens.some(w => stripAcc(cleanReply).includes(w));
+      if (cleanReply && !generic && relevant) return { reply: cleanReply, model };
       if (generic) lastError = `Réponse générique sans réponse à la question (modèle ${model})`;
-      else if (reply && !relevant) lastError = `Réponse hors-sujet rejetée (modèle ${model})`;
-      lastError = `Réponse vide (modèle ${model})`;
+      else if (cleanReply && !relevant) lastError = `Réponse hors-sujet rejetée (modèle ${model})`;
+      else if (!cleanReply) lastError = `Réponse vide (modèle ${model})`;
     } catch (e) {
       lastError = String(e?.message || e);
     }
@@ -761,7 +769,12 @@ function serveStatic(req, res) {
   if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) filePath = path.join(DIST, 'index.html');
   if (!fs.existsSync(filePath)) return send(res, 404, 'Not found. Lancez "npm run build" d\'abord.');
   const ext = path.extname(filePath).toLowerCase();
-  res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+  // Cache propre : l'index se revalide toujours (nouveaux déploiements pris
+  // immédiatement), les assets hashés sont immuables, le reste court.
+  const cache = ext === '.html' ? 'no-cache'
+    : urlPath.startsWith('/assets/') ? 'public, max-age=31536000, immutable'
+    : 'public, max-age=86400';
+  res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cache });
   fs.createReadStream(filePath).pipe(res);
 }
 
