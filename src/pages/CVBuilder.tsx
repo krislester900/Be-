@@ -149,10 +149,13 @@ export default function CVBuilder({ profile, cvStyle, onProfileChange, onStyleCh
           </div>
           <div className="cv-paper nb-card" id="cv-preview" style={{background:'#fff', padding:0, overflow:'hidden'}}>
             {/* Header */}
-            <div style={{padding:'28px 28px 20px', borderBottom: template==='moderne' ? `0` : '2px solid #111', background: template==='moderne' ? accent : '#fff', color: template==='moderne' ? '#fff' : '#111'}}>
+            <div style={{padding:'28px 28px 20px', borderBottom: template==='moderne' ? `0` : '2px solid #111', background: template==='moderne' ? accent : '#fff', color: template==='moderne' ? '#fff' : '#111', display:'flex', gap:16, alignItems:'center'}}>
+              {form.avatarUrl && <img src={form.avatarUrl} alt="" style={{width:76, height:76, borderRadius:'50%', objectFit:'cover', border:'2px solid #111', flexShrink:0, background:'#fff'}} />}
+              <div style={{minWidth:0}}>
               <div style={{fontFamily:'"Wix Madefor Display",sans-serif', fontSize:30, fontWeight:800, lineHeight:1.1, letterSpacing:'-0.3px'}}>{fullName}</div>
               <div style={{fontSize:14, fontWeight:600, marginTop:6, opacity: template==='moderne'?0.95:0.8}}>{form.headline || 'Titre du poste recherché'}</div>
               <div style={{fontSize:12, marginTop:10, opacity: template==='moderne'?0.92:0.75}}>{contact || 'email · téléphone · ville'}</div>
+              </div>
             </div>
 
             <div className="cv-body" style={{padding:28, display:'grid', gridTemplateColumns: template==='compact' ? '1fr' : '1.7fr 1fr', gap:24}}>

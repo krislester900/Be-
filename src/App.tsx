@@ -34,7 +34,7 @@ export default function App() {
         <Route path="/lycee/profil" element={<LyceeProfilPage profile={state.profile} onProfileChange={(profile) => setState(s => ({...s, profile}))} onAddGoal={(goal) => setState(s => ({...s, goals:[goal, ...s.goals]}))} />} />
         <Route path="/agent" element={<AgentPage profile={state.profile} goals={state.goals} applications={state.applications} onAddGoal={(goal)=>setState(s=>({...s, goals:[goal, ...s.goals]}))} />} />
         <Route path="/suivi" element={<Suivi goals={state.goals} applications={state.applications} onGoalsChange={(goals)=>setState(s=>({...s, goals}))} onApplicationsChange={(applications)=>setState(s=>({...s, applications}))} />} />
-        <Route path="/connexion" element={<AuthPage />} />
+        <Route path="/connexion" element={<AuthPage profile={state.profile} />} />
         <Route path="/feedback" element={<FeedbackPage />} />
       </Route>
     </Routes>

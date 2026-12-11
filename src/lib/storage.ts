@@ -32,6 +32,8 @@ export const defaultProfile: Profile = {
   skills: [],
   languages: [],
   about: '',
+  avatarUrl: '',
+  avatarColor: '#0047FF',
   transportMonthly: 0,
   housingMonthly: 0,
   foodMonthly: 0,

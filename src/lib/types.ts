@@ -40,6 +40,8 @@ export interface Profile {
   skills: string[];
   languages: string[];
   about: string;
+  avatarUrl: string; // data URL compressée (ou '' = initiales)
+  avatarColor: string; // couleur de fond des initiales (personnalisation)
   // budget
   transportMonthly: number;
   housingMonthly: number;

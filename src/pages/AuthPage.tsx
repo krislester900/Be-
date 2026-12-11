@@ -3,8 +3,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { defaultState, clearSavedState } from '../lib/storage';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
+import UserAvatar from '../components/UserAvatar';
+import type { Profile } from '../lib/types';
 
-export default function AuthPage() {
+export default function AuthPage({ profile }: { profile?: Profile }) {
   const { user, login, register, logout } = useAuth();
   const nav = useNavigate();
   const [searchParams] = useSearchParams();
@@ -55,9 +57,7 @@ export default function AuthPage() {
         </div>
         <section className="nb-card" style={{padding:24}}>
           <div style={{display:'flex', gap:14, alignItems:'center', marginBottom:16}}>
-            <div style={{width:52,height:52,borderRadius:12,background:'#0047FF',color:'#fff',display:'flex',alignItems:'center',justifyContent:'center',border:'2px solid #111',fontWeight:800,fontSize:20}}>
-              {(user.name || user.email || '?').slice(0,1).toUpperCase()}
-            </div>
+            <UserAvatar profile={profile} user={user} size={52} />
             <div>
               <div style={{fontWeight:800, fontSize:18}}>{user.name || 'Utilisateur'}</div>
               <div style={{color:'#434657', fontSize:14}}>{user.email}</div>

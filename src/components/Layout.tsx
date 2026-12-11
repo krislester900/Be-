@@ -4,6 +4,7 @@ import type { Profile } from '../lib/types';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { defaultState, clearSavedState } from '../lib/storage';
+import UserAvatar from './UserAvatar';
 
 const nav = [
   { to: '/', icon: 'dashboard', label: 'Tableau de bord', section: 'Mon espace' },
@@ -46,7 +47,6 @@ export default function Layout({ profile }: { profile: Profile }) {
   const location = useLocation();
   const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
-  const initials = ((profile.firstName?.[0] || user?.name?.[0] || 'C') + (profile.lastName?.[0] || user?.name?.split(' ')?.[1]?.[0] || 'H')).toUpperCase();
   const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(' ') || user?.name || 'Ton profil';
   const subtitle = profile.targetRole || (user ? user.email : 'Définis ton objectif');
 
@@ -85,7 +85,7 @@ export default function Layout({ profile }: { profile: Profile }) {
     return (
       <div className="side-footer">
         <div className="user-card">
-          <div className="avatar">{initials}</div>
+          <UserAvatar profile={profile} user={user} size={38} />
           <div style={{minWidth:0}}>
             <div className="user-name" style={{whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>{fullName}</div>
             <div className="user-sub" style={{whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>{subtitle}</div>
@@ -165,7 +165,7 @@ export default function Layout({ profile }: { profile: Profile }) {
               <span className="material-symbols-outlined" style={{fontSize:18}} aria-hidden="true">smart_toy</span>
               Parler à l’agent
             </NavLink>
-            <NavLink to="/connexion" className="mobile-avatar" aria-label="Mon compte" title="Mon compte">{initials}</NavLink>
+            <NavLink to="/connexion" aria-label="Mon compte" title="Mon compte" style={{display:'inline-flex', borderRadius:'50%', boxShadow:'3px 3px 0 0 #111'}}><UserAvatar profile={profile} user={user} size={40} /></NavLink>
           </div>
         </header>
 
