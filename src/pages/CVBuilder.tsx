@@ -157,7 +157,7 @@ export default function CVBuilder({ profile, cvStyle, onProfileChange, onStyleCh
               <div style={{fontSize:12, marginTop:10, opacity: template==='moderne'?0.92:0.75}}>{contact || 'email · téléphone · ville'}</div>
             </div>
 
-            <div style={{padding:28, display:'grid', gridTemplateColumns: template==='compact' ? '1fr' : '1.7fr 1fr', gap:24}}>
+            <div className="cv-body" style={{padding:28, display:'grid', gridTemplateColumns: template==='compact' ? '1fr' : '1.7fr 1fr', gap:24}}>
               <div>
                 {form.about && (
                   <section style={{marginBottom:20}}>

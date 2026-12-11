@@ -108,7 +108,7 @@ export default function MapView({
     });
   }, [markers, selectedId, onSelect]);
 
-  return <div ref={el} style={{ height, width: '100%', background: '#E8E6DF' }} />;
+  return <div ref={el} className="mapview" style={{ height, width: '100%', background: '#E8E6DF' }} />;
 }
 
 function circleGeoJSON(center: [number, number], radiusKm: number) {

@@ -207,7 +207,7 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
       )}
 
       <div className="two-col">
-        <section className="nb-card" style={{padding:0, overflow:'hidden', display:'flex', flexDirection:'column', minHeight:520}}>
+        <section className="nb-card agent-chat" style={{padding:0, overflow:'hidden', display:'flex', flexDirection:'column', minHeight:520}}>
           <div style={{padding:'14px 16px', borderBottom:'2px solid #111', background:'#fff', display:'flex', alignItems:'center', gap:10}}>
             <div style={{width:36, height:36, borderRadius:8, background:'#0047FF', color:'#fff', display:'flex', alignItems:'center', justifyContent:'center', border:'2px solid #111'}}>
               <span className="material-symbols-outlined" style={{fontSize:20}}>smart_toy</span>
@@ -248,7 +248,7 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
           </div>
 
           <div style={{padding:12, borderTop:'2px solid #111', background:'#fff'}}>
-            <div style={{display:'flex', gap:8, flexWrap:'wrap', marginBottom:10}}>
+            <div className="agent-quick" style={{display:'flex', gap:8, flexWrap:'wrap', marginBottom:10}}>
               {quick.map(q => <button key={q} className="nb-chip" style={{cursor:'pointer'}} onClick={()=>send(q)}>{q}</button>)}
             </div>
             <form onSubmit={(e)=>{e.preventDefault(); send(input);}} style={{display:'flex', gap:8}}>

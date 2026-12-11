@@ -169,7 +169,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
           />
 
           <div style={{padding:16, borderTop:'2px solid #111', background:'#FAF9F5'}}>
-            <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:10, marginBottom:10}}>
+            <div className="filter-grid" style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:10, marginBottom:10}}>
               <div>
                 <label className="nb-label">Métier / poste recherché</label>
                 <input className="nb-input" value={queryRole} onChange={e=>setQueryRole(e.target.value)} placeholder="Ex. développeur web, comptable..." />

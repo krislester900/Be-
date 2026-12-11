@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import type { Profile } from '../lib/types';
 import { useAuth } from '../lib/auth';
@@ -16,6 +17,14 @@ const nav = [
   { to: '/feedback', icon: 'rate_review', label: 'Feedback', section: 'Trouver ma voie' },
 ];
 
+const mobileTabs = [
+  { to: '/', icon: 'dashboard', label: 'Accueil' },
+  { to: '/emploi', icon: 'work', label: 'Emploi' },
+  { to: '/orientation', icon: 'explore', label: 'Orienter' },
+  { to: '/agent', icon: 'smart_toy', label: 'Agent' },
+  { to: '/profil', icon: 'person', label: 'Profil' },
+];
+
 function titleFor(path: string) {
   if (path === '/') return 'Tableau de bord';
   if (path.startsWith('/profil')) return 'Mon profil';
@@ -32,9 +41,69 @@ function titleFor(path: string) {
 export default function Layout({ profile }: { profile: Profile }) {
   const location = useLocation();
   const { user, logout } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
   const initials = ((profile.firstName?.[0] || user?.name?.[0] || 'C') + (profile.lastName?.[0] || user?.name?.split(' ')?.[1]?.[0] || 'H')).toUpperCase();
   const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(' ') || user?.name || 'Ton profil';
   const subtitle = profile.targetRole || (user ? user.email : 'Définis ton objectif');
+
+  useEffect(() => { setMenuOpen(false); }, [location.pathname]);
+  useEffect(() => {
+    document.body.style.overflow = menuOpen ? 'hidden' : '';
+    return () => { document.body.style.overflow = ''; };
+  }, [menuOpen]);
+
+  async function resetAll() {
+    if (!window.confirm('Tout effacer ? Profil, objectifs, candidatures et CV reviendront à zéro. Cette action est définitive.')) return;
+    try { if (user) await api.putState(defaultState); } catch {}
+    clearSavedState();
+    window.location.href = '/';
+  }
+
+  function renderNav(onNavigate?: () => void) {
+    return (
+      <nav className="side-nav" aria-label="Navigation principale">
+        {['Mon espace', 'Trouver ma voie'].map((section) => (
+          <div key={section} className="nav-group">
+            <div className="side-section">{section}</div>
+            {nav.filter(i => i.section === section).map((item) => (
+              <NavLink key={item.to} to={item.to} end={item.to === '/'} onClick={onNavigate} className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`}>
+                <span className="material-symbols-outlined" aria-hidden="true">{item.icon}</span>
+                <span>{item.label}</span>
+              </NavLink>
+            ))}
+          </div>
+        ))}
+      </nav>
+    );
+  }
+
+  function renderAccount() {
+    return (
+      <div className="side-footer">
+        <div className="user-card">
+          <div className="avatar">{initials}</div>
+          <div style={{minWidth:0}}>
+            <div className="user-name" style={{whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>{fullName}</div>
+            <div className="user-sub" style={{whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>{subtitle}</div>
+          </div>
+        </div>
+        <NavLink to="/connexion" className="nav-item" style={{marginTop:10, justifyContent:'center'}}>
+          <span className="material-symbols-outlined" aria-hidden="true">{user ? 'account_circle' : 'login'}</span>
+          <span>{user ? 'Mon compte' : 'Se connecter'}</span>
+        </NavLink>
+        {user && (
+          <button className="nav-item" onClick={() => { setMenuOpen(false); logout(); }} style={{marginTop:6, justifyContent:'center', background:'#FFF6F6', color:'#BA1A1A'}}>
+            <span className="material-symbols-outlined" aria-hidden="true">logout</span>
+            <span>Se déconnecter</span>
+          </button>
+        )}
+        <button className="nav-item" onClick={() => { setMenuOpen(false); resetAll(); }} style={{marginTop:6, justifyContent:'center'}}>
+          <span className="material-symbols-outlined" aria-hidden="true">restart_alt</span>
+          <span>Tout effacer</span>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -46,57 +115,40 @@ export default function Layout({ profile }: { profile: Profile }) {
             <div className="brand-tag">Ton cap, ton avenir.</div>
           </div>
         </div>
-
-        <nav className="side-nav" aria-label="Navigation principale">
-          {['Mon espace', 'Trouver ma voie'].map((section) => (
-            <div key={section} className="nav-group">
-              <div className="side-section">{section}</div>
-              {nav.filter(i => i.section === section).map((item) => (
-                <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`}>
-                  <span className="material-symbols-outlined" aria-hidden="true">{item.icon}</span>
-                  <span>{item.label}</span>
-                </NavLink>
-              ))}
-            </div>
-          ))}
-        </nav>
-
-        <div className="side-footer">
-          <div className="user-card">
-            <div className="avatar">{initials}</div>
-            <div style={{minWidth:0}}>
-              <div className="user-name" style={{whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>{fullName}</div>
-              <div className="user-sub" style={{whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>{subtitle}</div>
-            </div>
-          </div>
-          <NavLink to="/connexion" className="nav-item" style={{marginTop:10, justifyContent:'center'}}>
-            <span className="material-symbols-outlined" aria-hidden="true">{user ? 'account_circle' : 'login'}</span>
-            <span>{user ? 'Mon compte' : 'Se connecter'}</span>
-          </NavLink>
-          {user && (
-            <button className="nav-item" onClick={() => { logout(); }} style={{marginTop:6, justifyContent:'center', background:'#FFF6F6', color:'#BA1A1A'}}>
-              <span className="material-symbols-outlined" aria-hidden="true">logout</span>
-              <span>Se déconnecter</span>
-            </button>
-          )}
-          <button className="nav-item" onClick={async () => {
-            if (!window.confirm('Tout effacer ? Profil, objectifs, candidatures et CV reviendront à zéro. Cette action est définitive.')) return;
-            try { if (user) await api.putState(defaultState); } catch {}
-            clearSavedState();
-            window.location.href = '/';
-          }} style={{marginTop:6, justifyContent:'center'}}>
-            <span className="material-symbols-outlined" aria-hidden="true">restart_alt</span>
-            <span>Tout effacer</span>
-          </button>
-        </div>
+        {renderNav()}
+        {renderAccount()}
       </aside>
+
+      {menuOpen && (
+        <div className="mobile-drawer" id="mobile-menu" role="dialog" aria-modal="true" aria-label="Menu CapHorizon">
+          <button className="mobile-drawer-backdrop" aria-label="Fermer le menu" onClick={() => setMenuOpen(false)} />
+          <div className="mobile-drawer-panel">
+            <div className="mobile-drawer-head">
+              <div style={{display:'flex', alignItems:'center', gap:10, minWidth:0}}>
+                <img src="/logo.jpg" alt="Logo CapHorizon" className="brand-logo" style={{width:40, height:40, boxShadow:'none'}} />
+                <div style={{minWidth:0}}>
+                  <div className="brand-name" style={{fontSize:20}}>CapHorizon</div>
+                  <div className="brand-tag">Ton cap, ton avenir.</div>
+                </div>
+              </div>
+              <button className="icon-btn" onClick={() => setMenuOpen(false)} aria-label="Fermer le menu" style={{boxShadow:'none', width:40, height:40}}>
+                <span className="material-symbols-outlined" aria-hidden="true">close</span>
+              </button>
+            </div>
+            {renderNav(() => setMenuOpen(false))}
+            {renderAccount()}
+          </div>
+        </div>
+      )}
 
       <div className="main-wrap">
         <header className="topbar">
           <div className="topbar-left">
+            <button className="icon-btn menu-btn" onClick={() => setMenuOpen(true)} aria-label="Ouvrir le menu" aria-expanded={menuOpen} aria-controls="mobile-menu">
+              <span className="material-symbols-outlined" aria-hidden="true">menu</span>
+            </button>
             <div className="mobile-brand-inline">
               <img src="/logo.jpg" alt="" className="mobile-brand-logo" />
-              <span className="mobile-brand-name">CapHorizon</span>
             </div>
             <h1 className="page-title">{titleFor(location.pathname)}</h1>
             <span className="status-pill hide-mobile">
@@ -109,25 +161,23 @@ export default function Layout({ profile }: { profile: Profile }) {
               <span className="material-symbols-outlined" style={{fontSize:18}} aria-hidden="true">smart_toy</span>
               Parler à l’agent
             </NavLink>
-            <NavLink to="/agent" className="icon-btn mobile-agent-btn" aria-label="Ouvrir l'agent IA" title="Agent IA">
-              <span className="material-symbols-outlined" aria-hidden="true">smart_toy</span>
-            </NavLink>
+            <NavLink to="/connexion" className="mobile-avatar" aria-label="Mon compte" title="Mon compte">{initials}</NavLink>
           </div>
         </header>
-
-        <div className="mobile-bar" aria-label="Navigation mobile">
-          {nav.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`}>
-              <span className="material-symbols-outlined" aria-hidden="true">{item.icon}</span>
-              <span>{item.label}</span>
-            </NavLink>
-          ))}
-        </div>
 
         <main className="content">
           <Outlet />
         </main>
       </div>
+
+      <nav className="bottom-nav" aria-label="Navigation rapide">
+        {mobileTabs.map((item) => (
+          <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({isActive}) => (isActive ? 'active' : '')}>
+            <span className="material-symbols-outlined" aria-hidden="true">{item.icon}</span>
+            <span>{item.label}</span>
+          </NavLink>
+        ))}
+      </nav>
     </div>
   );
 }
