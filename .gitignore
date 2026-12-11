@@ -26,3 +26,7 @@ dist-ssr
 # local server data (sqlite db, sessions)
 data/
 server/data/
+
+# secrets locaux (cles API / OAuth) - ne jamais commiter
+.env
+.env.local

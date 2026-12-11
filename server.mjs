@@ -6,6 +6,22 @@ import { fileURLToPath } from 'node:url';
 import { openDb, uid, hashPassword, verifyPassword, createSession, getSessionUser, deleteSession } from './server/db.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// Charge .env a cote de server.mjs (secrets locaux, jamais commites).
+// Les variables deja presentes dans l'environnement restent prioritaires.
+(function loadDotEnv() {
+  try {
+    const file = path.join(__dirname, '.env');
+    if (!fs.existsSync(file)) return;
+    for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+      const m = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)?\s*$/);
+      if (!m || line.trimStart().startsWith('#')) continue;
+      const key = m[1];
+      let value = (m[2] || '').trim();
+      if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
+      if (!(key in process.env)) process.env[key] = value;
+    }
+  } catch {}
+})();
 const DIST = path.join(__dirname, 'dist');
 const PORT = Number(process.env.PORT || 4174);
 const HOST = process.env.HOST || '127.0.0.1';
