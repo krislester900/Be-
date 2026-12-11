@@ -135,6 +135,13 @@ export function replaceJobsForSource(db, source, rows) {
   return rows.length;
 }
 
+export function pruneJobsFromSources(db, keepSources) {
+  if (!keepSources || keepSources.length === 0) return 0;
+  const marks = keepSources.map(() => '?').join(',');
+  const info = db.prepare(`DELETE FROM company_jobs WHERE source NOT IN (${marks})`).run(...keepSources);
+  return info.changes || 0;
+}
+
 export function listCompanyJobs(db) {
   return db.prepare('SELECT id, company, title, location, contract, url, description, posted_at, source, fetched_at FROM company_jobs ORDER BY company ASC, title ASC').all()
     .map(r => ({

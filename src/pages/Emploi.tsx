@@ -8,7 +8,7 @@ import { api } from '../lib/api';
 import {
   CI_DEFAULT_CENTER, CI_QUICK_PLACES, CI_CONTRACTS, CI_WORK_MODES, CI_SECTORS, CI_COMPANIES,
   DEFAULT_JOB_PREFS, computeMatch, computeJobMatch, profileCompleteness, formatFCFA,
-  googleMapsUrl, whatsappShareUrl, type JobMatchPrefs, type MatchBreakdown, type JobOffer,
+  googleMapsUrl, whatsappShareUrl, plainText, type JobMatchPrefs, type MatchBreakdown, type JobOffer,
 } from '../lib/ci';
 
 const PREFS_KEY = 'caphorizon_jobs_prefs_v1';
@@ -332,7 +332,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
           <div style={{padding:'14px 16px', borderBottom:'2px solid #111', display:'flex', gap:10, flexWrap:'wrap', alignItems:'center', justifyContent:'space-between', background:'#fff'}}>
             <div>
               <div style={{fontWeight:800, fontFamily:'"Wix Madefor Display",sans-serif'}}>Entreprises réelles autour de toi</div>
-              <div style={{fontSize:12, color:'#434657'}}>Données publiques OpenStreetMap · carte OpenFreeMap · Abidjan et villes de Côte d’Ivoire</div>
+              <div style={{fontSize:12, color:'#434657'}}>Entreprises réelles autour de toi, en Côte d’Ivoire</div>
             </div>
             <div style={{display:'flex', gap:8, alignItems:'center'}}>
               <label style={{fontSize:12, fontWeight:700}}>Rayon {radiusKm} km</label>
@@ -461,7 +461,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
                 </div>
               </>
             )}
-            <div style={{display:'flex', gap:8, flexWrap:'wrap', marginTop:14}}>
+            <div style={{display:'flex', gap:8, flexWrap:'wrap', marginTop:14, alignItems:'center'}}>
               {selected && selectedCompany?.mode === 'flux' && (
                 <button type="button" className="nb-btn primary" onClick={()=>{ setJobCompanyFilter(selectedCompany.name); scrollToOffers(); }}>
                   <span className="material-symbols-outlined" style={{fontSize:18}}>work</span>Offres directes {selectedCompany.name} ({jobs.filter(j => j.company.toLowerCase().includes(selectedCompany.name.toLowerCase())).length})
@@ -476,10 +476,10 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
               {selected && !selectedCompany && !selected.website && (
                 <a className="nb-btn primary" href={jobsSearchUrl(`${queryRole || profile.targetRole} offres emploi ${selected.name}`, selected.city || searchCityForLinks)} target="_blank" rel="noreferrer"><span className="material-symbols-outlined" style={{fontSize:18}}>work</span>Offres de cette entreprise</a>
               )}
-              {selected && <a className="nb-btn" href={googleMapsUrl(selected.name, selected.city || cityInput)} target="_blank" rel="noreferrer"><span className="material-symbols-outlined" style={{fontSize:18}}>directions</span>Itinéraire</a>}
-              {selected && <button className="nb-btn" onClick={()=>addToSuivi(selected)}><span className="material-symbols-outlined" style={{fontSize:18}}>add</span>Ajouter au suivi</button>}
-              {selected && <button className="nb-btn yellow" onClick={()=>toggleSaved(selected)}><span className="material-symbols-outlined" style={{fontSize:18}}>{isSaved(selected.id) ? 'star' : 'star_border'}</span>{isSaved(selected.id) ? 'Sauvegardée' : 'Sauvegarder'}</button>}
-              {selected && selectedMatch && <a className="nb-btn mint" href={whatsappShareUrl(`CapHorizon Jobs Matches CI — Match ${selectedMatch.total}% : ${selected.name} (${selected.category})${selected.city ? ` à ${selected.city}` : ''}. ${selected.address || ''} Entreprise trouvée près de ${searchCityForLinks}.`)} target="_blank" rel="noreferrer"><span className="material-symbols-outlined" style={{fontSize:18}}>forum</span>Partager (WhatsApp)</a>}
+              {selected && <a className="nb-btn" href={googleMapsUrl(selected.name, selected.city || cityInput)} target="_blank" rel="noreferrer" style={{padding:'9px 12px'}} aria-label="Itinéraire"><span className="material-symbols-outlined" style={{fontSize:18}}>directions</span></a>}
+              {selected && <button className="nb-btn" style={{padding:'9px 12px'}} onClick={()=>addToSuivi(selected)} aria-label="Ajouter au suivi"><span className="material-symbols-outlined" style={{fontSize:18}}>add</span>Suivi</button>}
+              {selected && <button className="nb-btn yellow" style={{padding:'9px 12px'}} onClick={()=>toggleSaved(selected)} aria-label={isSaved(selected.id) ? 'Retirer des sauvegardées' : 'Sauvegarder'}><span className="material-symbols-outlined" style={{fontSize:18}}>{isSaved(selected.id) ? 'star' : 'star_border'}</span>{isSaved(selected.id) ? 'Sauvegardée' : 'Sauver'}</button>}
+              {selected && selectedMatch && <a className="nb-btn mint" href={whatsappShareUrl(`CapHorizon Jobs Matches CI — Match ${selectedMatch.total}% : ${selected.name} (${selected.category})${selected.city ? ` à ${selected.city}` : ''}. ${selected.address || ''} Entreprise trouvée près de ${searchCityForLinks}.`)} target="_blank" rel="noreferrer"><span className="material-symbols-outlined" style={{fontSize:18}}>forum</span></a>}
             </div>
           </section>
 
@@ -512,16 +512,16 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
                     <span className="nb-tag" style={{background: matchBadgeBg(match.total), whiteSpace:'nowrap'}}>{match.total}% match</span>
                   </div>
                   <div className="progress-track" style={{marginTop:10, height:10}}><div className="progress-fill" style={{width: `${match.total}%`, background: matchBadgeBg(match.total)}} /></div>
-                  <ul style={{margin:'8px 0 0', paddingLeft:18, fontSize:12, color:'#333', lineHeight:'18px'}}>
-                    {match.reasons.map((r,i) => <li key={i}>{r}</li>)}
+                  <ul style={{margin:'6px 0 0', paddingLeft:18, fontSize:12, color:'#434657', lineHeight:'17px'}}>
+                    {match.reasons.slice(0,2).map((r,i) => <li key={i}>{r}</li>)}
                   </ul>
-                  {job.description && <p style={{margin:'8px 0 0', fontSize:13, color:'#333', lineHeight:'19px'}}>{job.description.slice(0, 220)}{job.description.length > 220 ? '…' : ''}</p>}
-                  <div style={{fontSize:11, color:'#434657', marginTop:8}}>Source : {job.source}{job.postedAt ? ` · mise à jour ${String(job.postedAt).slice(0,10)}` : ''}</div>
-                  <div style={{display:'flex', gap:8, flexWrap:'wrap', marginTop:10}}>
-                    <a className="nb-btn primary" href={job.url} target="_blank" rel="noreferrer" style={{padding:'8px 12px'}}><span className="material-symbols-outlined" style={{fontSize:18}}>send</span>Postuler sur le site de l’entreprise</a>
-                    <button type="button" className="nb-btn" style={{padding:'8px 12px'}} onClick={()=>addJobToSuivi(job)}><span className="material-symbols-outlined" style={{fontSize:18}}>add</span>Ajouter au suivi</button>
-                    <button type="button" className="nb-btn yellow" style={{padding:'8px 12px'}} onClick={()=>toggleSavedOffer(job)}><span className="material-symbols-outlined" style={{fontSize:18}}>{isSavedOffer(job.id) ? 'star' : 'star_border'}</span>{isSavedOffer(job.id) ? 'Sauvegardée' : 'Sauvegarder'}</button>
-                    <a className="nb-btn mint" href={whatsappShareUrl(`Offre ${job.company} : ${job.title}${job.location ? ` (${job.location})` : ''} — ${job.url}`)} target="_blank" rel="noreferrer" style={{padding:'8px 12px'}}><span className="material-symbols-outlined" style={{fontSize:18}}>forum</span>WhatsApp</a>
+                  {plainText(job.description) && <p className="job-desc" style={{margin:'8px 0 0', fontSize:13, color:'#333', lineHeight:'19px'}}>{plainText(job.description)}</p>}
+                  <div style={{fontSize:11, color:'#434657', marginTop:6}}>{plainText(job.source).replace(/\s*\(.*\)\s*$/, '')}{job.postedAt && !Number.isNaN(Date.parse(job.postedAt)) ? ` · maj ${new Date(job.postedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}</div>
+                  <div style={{display:'flex', gap:8, flexWrap:'wrap', marginTop:10, alignItems:'center'}}>
+                    <a className="nb-btn primary" href={job.url} target="_blank" rel="noreferrer" style={{padding:'9px 16px', flex:'1 1 150px', justifyContent:'center'}}><span className="material-symbols-outlined" style={{fontSize:18}}>send</span>Postuler</a>
+                    <button type="button" className="nb-btn" style={{padding:'9px 12px'}} onClick={()=>addJobToSuivi(job)} aria-label="Ajouter au suivi"><span className="material-symbols-outlined" style={{fontSize:18}}>add</span>Suivi</button>
+                    <button type="button" className="nb-btn yellow" style={{padding:'9px 12px'}} onClick={()=>toggleSavedOffer(job)} aria-label={isSavedOffer(job.id) ? 'Retirer des sauvegardées' : 'Sauvegarder'}><span className="material-symbols-outlined" style={{fontSize:18}}>{isSavedOffer(job.id) ? 'star' : 'star_border'}</span>{isSavedOffer(job.id) ? 'Sauvegardée' : 'Sauver'}</button>
+                    <a className="nb-btn mint" href={whatsappShareUrl(`Offre ${job.company} : ${job.title}${job.location ? ` (${job.location})` : ''} — ${job.url}`)} target="_blank" rel="noreferrer" style={{padding:'9px 12px'}} aria-label="Partager sur WhatsApp"><span className="material-symbols-outlined" style={{fontSize:18}}>forum</span></a>
                   </div>
                 </article>
               ))}
@@ -558,7 +558,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
           <section className="nb-card" style={{padding:20}}>
             <h3 style={{margin:'0 0 10px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Mes entreprises sauvegardées {saved.length > 0 && <span className="nb-tag" style={{background:'#FFD600'}}>{saved.length}</span>}</h3>
             {saved.length === 0 ? (
-              <p style={{margin:0, fontSize:14, color:'#434657', lineHeight:'21px'}}>Clique sur « Sauvegarder » sur une fiche entreprise pour la retrouver ici, même après avoir changé de ville dans la recherche.</p>
+              <p style={{margin:0, fontSize:14, color:'#434657', lineHeight:'21px'}}>Clique sur « Sauver » sur une fiche entreprise pour la retrouver ici, même après avoir changé de ville dans la recherche.</p>
             ) : (
               <div style={{display:'flex', flexDirection:'column', gap:8}}>
                 {saved.map(s => (

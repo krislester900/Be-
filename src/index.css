@@ -260,6 +260,14 @@ input, select, textarea { font-family: inherit; }
   .hide-mobile { display:none !important; }
 }
 
+/* Description d'offre : texte propre, tronqué proprement (aucun code visible) */
+.job-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 @media (max-width: 420px) {
   .section-title { font-size:20px; line-height:26px; }
   .page-title { font-size:15px; }

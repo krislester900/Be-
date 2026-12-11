@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openDb, uid, hashPassword, verifyPassword, createSession, getSessionUser, deleteSession, replaceJobsForSource, listCompanyJobs } from './server/db.mjs';
+import { openDb, uid, hashPassword, verifyPassword, createSession, getSessionUser, deleteSession, replaceJobsForSource, listCompanyJobs, pruneJobsFromSources } from './server/db.mjs';
 import { fetchAllCompanyJobs } from './server/jobs.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -413,6 +413,7 @@ async function refreshCompanyJobs() {
       summary.push({ source: r.source, company: r.company, count: r.error ? 0 : r.count, error: r.error || null });
     }
     lastJobsSummary = summary;
+    try { pruneJobsFromSources(db, summary.map(s => s.source)); } catch {}
     return summary;
   })();
   try { return await jobsRefreshInFlight; } finally { jobsRefreshInFlight = null; }

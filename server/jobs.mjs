@@ -17,7 +17,7 @@ const SOURCES = [
     type: 'greenhouse',
     company: 'Wave',
     token: 'wavemm1',
-    source: 'Site carrières Wave (Greenhouse)',
+    source: 'Site carrières Wave',
     filterCI: true,
   },
   // Exemples futurs (dès qu'un flux/données structurées est vérifié) :
@@ -27,13 +27,22 @@ const SOURCES = [
 const CI_RE = /ivoire|abidjan|bouak|yamoussoukro|korhogo|san\s*pedro|daloa|mbatto|abengourou|bondoukou|gagnoa|soubr/i;
 
 function stripHtml(html) {
-  return String(html || '')
+  // Le contenu Greenhouse arrive en HTML échappé (&lt;div&gt;…) : on décode
+  // d'abord les entités, PUIS on retire les balises — sinon le code reste visible.
+  let t = String(html || '');
+  for (let i = 0; i < 3; i++) {
+    const d = t
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+      .replace(/&amp;/gi, '&');
+    if (d === t) break;
+    t = d;
+  }
+  return t
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
-    .replace(/&#39;|&apos;/gi, "'").replace(/&quot;/gi, '"')
     .replace(/\s+/g, ' ')
     .trim();
 }

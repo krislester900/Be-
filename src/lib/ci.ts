@@ -82,6 +82,26 @@ export function formatFCFA(n: number): string {
   return `${new Intl.NumberFormat('fr-FR').format(Math.round(n))} FCFA`;
 }
 
+/** Texte propre pour le grand public : décode les entités puis retire tout HTML/balise. */
+export function plainText(input: string): string {
+  let s = String(input || '');
+  for (let i = 0; i < 3; i++) {
+    const d = s
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+      .replace(/&amp;/gi, '&');
+    if (d === s) break;
+    s = d;
+  }
+  return s
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function stripAccents(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
