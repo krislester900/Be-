@@ -1,12 +1,46 @@
 import { useMemo, useState } from 'react';
 import type { Profile, Goal, Application } from '../lib/types';
 import { uid } from '../lib/storage';
+import {
+  loadLycee, computeStats, buildPortrait, JALONS, INTERETS, VALEURS, STYLES, ENVIRONNEMENTS,
+  moyenneSujet, fmtNote, scorePistes, type LyceeData,
+} from '../lib/lycee';
 
 type Msg = { id: string; role: 'user' | 'agent'; text: string };
 
 function fmtFCFA(n: number) { return `${Math.round(n).toLocaleString('fr-FR')} FCFA`; }
 
-function buildReply(input: string, profile: Profile, goals: Goal[], applications: Application[]): string {
+function labelOf(list: Array<{ id: string; label: string }>, id: string) { return list.find(x => x.id === id)?.label || id; }
+
+/** Résumé structuré de l'Espace Lycéen, envoyé au serveur avec chaque question. */
+export function buildLyceeSummary(data: LyceeData) {
+  const stats = computeStats(data);
+  const jalons = JALONS.filter(j => j.classes.includes('Toutes') || (data.classe && j.classes.includes(data.classe)));
+  const portrait = buildPortrait(data, stats);
+  const labelById = (id: string) => (jalons.find(j => j.id === id)?.label || JALONS.find(j => j.id === id)?.label || id);
+  return {
+    classe: data.classe || null,
+    serie: data.serie || null,
+    ville: data.ville || null,
+    matiereForte: data.matiereForte || null,
+    matiereATravailler: data.matiereFaible || null,
+    moyenneGenerale: stats.moyenneGenerale === null ? null : Math.round(stats.moyenneGenerale * 100) / 100,
+    meilleureMatiere: stats.meilleure ? { matiere: stats.meilleure.matiere, moyenne: Math.round(stats.meilleure.moy * 100) / 100 } : null,
+    matieres: data.matieres.map(m => ({ matiere: m.matiere, coefficient: m.coefficient, notes: m.valeurs, moyenne: moyenneSujet(m) === null ? null : Math.round((moyenneSujet(m) as number) * 100) / 100 })),
+    voeuxApresBac: data.voeux,
+    etapesFaites: data.jalonsFaits.map(labelById),
+    etapesRestantes: jalons.filter(j => !data.jalonsFaits.includes(j.id)).map(j => j.label),
+    penchants: data.psycho.interets.map(id => labelOf(INTERETS, id)),
+    valeurs: data.psycho.valeurs.map(id => labelOf(VALEURS, id)),
+    styleDeTravail: data.psycho.style ? labelOf(STYLES, data.psycho.style) : null,
+    environnementIdeal: data.psycho.environnement ? labelOf(ENVIRONNEMENTS, data.psycho.environnement) : null,
+    portrait: portrait.resume,
+    atouts: portrait.atouts,
+    pointsDeDouceur: portrait.vigilance,
+  };
+}
+
+function buildReply(input: string, profile: Profile, goals: Goal[], applications: Application[], lyceeData?: LyceeData): string {
   const q = input.toLowerCase();
   const name = profile.firstName || 'toi';
   const salary = profile.targetSalary || 0;
@@ -34,7 +68,78 @@ function buildReply(input: string, profile: Profile, goals: Goal[], applications
     ].join('\n');
   }
 
+  // --- Accompagnement élève : stress / écoute (prioritaire, ton doux) ---
+  if (q.match(/stress|angoiss|peur|panique|dormir|insomnie|décourag|motivation|abandonner/)) {
+    return [
+      `Je t'entends, ${name} — et c'est normal de ressentir ça quand les examens approchent. Tu n'es pas seul(e) là-dedans, on va avancer doucement, ensemble.`,
+      ``,
+      `Quelques gestes simples qui aident vraiment :`,
+      `• Respiration lente : inspire 4 temps, bloque 4 temps, souffle doucement 4 temps — 5 cycles, surtout avant de dormir.`,
+      `• Révisions courtes et actives : 25 minutes concentré(e) sur une matière, 5 minutes de pause — mieux vaut ça que de grandes séances épuisantes.`,
+      `• Sommeil et écrans : éteins les écrans 30 minutes avant de dormir quand tu peux; le cerveau consolide ce que tu as appris pendant la nuit.`,
+      `• Découpe ton travail : écris les 3 petites choses à faire aujourd'hui, pas tout le programme du BAC.`,
+      ``,
+      `Dis-moi : qu'est-ce qui te stresse le plus en ce moment — une matière, une échéance, ou l'avenir après le BAC ? On commence par là.`,
+      `Si ça devient trop lourd, parle-en à un adulte de confiance, un enseignant ou le conseiller d'orientation de ton lycée : demander de l'aide, c'est courageux, pas faible.`,
+    ].join('\n');
+  }
+
+  // --- Accompagnement élève : notes (calculs réels de l'Espace Lycéen) ---
+  if (q.match(/mes notes|ma moyenne|mon bulletin|mes résultats scolaires|analyse.*notes/)) {
+    if (!lyceeData || lyceeData.matieres.length === 0) {
+      return `Je veux bien analyser tes notes, ${name} — mais je n'en vois pas encore dans ton Espace Lycéen. Va dans « Espace Lycéen > Mes notes », ajoute tes matières, coefficients et notes (/20), puis reviens : je t'expliquerai tes forces, tes moyennes et un plan de travail simple, avec les calculs.`;
+    }
+    const st = computeStats(lyceeData);
+    const avecMoy = lyceeData.matieres.map(m => ({ m, moy: moyenneSujet(m) })).filter(x => x.moy !== null) as Array<{ m: LyceeData['matieres'][number]; moy: number }>;
+    const plusFaible = avecMoy.length ? avecMoy.reduce((a, b) => (b.moy < a.moy ? b : a)) : null;
+    return [
+      `Voici ce que racontent tes notes, ${name} :`,
+      st.moyenneGenerale !== null ? `• Moyenne générale (pondérée par tes coefficients) : ${fmtNote(st.moyenneGenerale)}/20` : `• Moyenne générale : pas encore calculable (ajoute des notes).`,
+      st.meilleure ? `• Ta meilleure matière : ${st.meilleure.matiere} (${fmtNote(st.meilleure.moy)}/20) — appuie-toi dessus, c'est un vrai atout pour ton orientation.` : ``,
+      plusFaible && (!st.meilleure || plusFaible.m.matiere !== st.meilleure.matiere) ? `• Matière à travailler : ${plusFaible.m.matiere} (${fmtNote(plusFaible.moy)}/20). Petit plan doux : 3 séances courtes par semaine sur cette matière, en commençant par les bases du chapitre en cours.` : ``,
+      ``,
+      `Pour une suite juste, dis-moi ton objectif (par exemple « 13/20 de moyenne générale ») : on regardera ensemble l'écart et les petits pas pour le combler, matière par matière.`,
+    ].filter(Boolean).join('\n');
+  }
+
+  // --- Accompagnement élève : plan après le BAC (vœux + jalons) ---
+  if (q.match(/plan après|plan apres|après le bac|voeux|vœux|mes étapes|mon parcours/)) {
+    if (!lyceeData || (!lyceeData.voeux.length && !lyceeData.jalonsFaits.length)) {
+      return `Ton plan après le BAC se construit dans « Espace Lycéen > Mon plan après le BAC » : tes vœux de formations et tes étapes, coche par coche. ${lyceeData?.classe ? `En ${lyceeData.classe}, commence par les petites étapes ci-dessous, une à la fois.` : 'Commence par indiquer ta classe et ta série dans l’Espace Lycéen.'} Tu veux que je t'aide à choisir tes premiers vœux ? Dis-moi ce que tu aimes faire et tes matières fortes.`;
+    }
+    const jalons = JALONS.filter(j => j.classes.includes('Toutes') || (lyceeData.classe && j.classes.includes(lyceeData.classe)));
+    const restants = jalons.filter(j => !lyceeData.jalonsFaits.includes(j.id)).slice(0, 3);
+    const st = computeStats(lyceeData);
+    return [
+      `Voici ton plan actuel, ${name} :`,
+      lyceeData.voeux.length ? `Tes vœux : ${lyceeData.voeux.map(v => `${v.titre} (${v.priorite})`).join(' · ')}` : `Tes vœux : pas encore ajoutés — c'est l'étape suivante, sans pression.`,
+      st.meilleure ? `Ton atout notes : ${st.meilleure.matiere} (${fmtNote(st.meilleure.moy)}/20) — relie tes vœux à tes forces quand tu les choisiras.` : ``,
+      restants.length ? `Prochaines étapes :\n${restants.map((j, i) => `${i + 1}) ${j.label}`).join('\n')}` : `Toutes les étapes de ta classe sont cochées : bravo ! Passe à la préparation concrète de tes inscriptions.`,
+      ``,
+      `On s'y met ensemble : par quelle étape veux-tu commencer cette semaine ?`,
+    ].filter(Boolean).join('\n');
+  }
+
+  // --- Accompagnement élève : portrait des penchants ---
+  if (q.match(/mon portrait|qui suis-je|mes penchants|mon profil psychologique|me décrire|me connaitre/)) {
+    if (!lyceeData || (!lyceeData.psycho.interets.length && !lyceeData.matieres.length)) {
+      return `Pour te décrire avec justesse, j'ai besoin de toi : va dans « Espace Lycéen > Qui es-tu ? » et coche ce que tu aimes faire, ce qui compte pour toi, ton style de travail. Ajoute aussi tes notes. Ensuite je te raconterai ce que je comprends de toi — tes forces, tes penchants, les environnements où tu t'épanouis — et les filières qui te ressemblent.`;
+    }
+    const portrait = buildPortrait(lyceeData, computeStats(lyceeData));
+    return `${portrait.resume}\n\nTes atouts : ${portrait.atouts.length ? portrait.atouts.join(' · ') : 'à découvrir avec tes réponses et tes notes'}.\n\nPoints de douceur : ${portrait.vigilance.join(' ')}.`;
+  }
+
   if (q.match(/orient|filière|filiere|école|ecole|universit|métier|metier|bac|étude|etude/)) {
+    if (lyceeData && (lyceeData.serie || lyceeData.psycho.interets.length || lyceeData.matieres.length)) {
+      const top = scorePistes(lyceeData, computeStats(lyceeData)).slice(0, 3);
+      return [
+        `${name}, pour ton orientation, je croise ta série${lyceeData.serie ? ` ${lyceeData.serie}` : ''}, tes penchants et tes notes — pas seulement tes moyennes. Voici ce qui te ressemble :`,
+        ``,
+        ...top.map((s, i) => `${i + 1}) ${s.piste.titre} (${s.niveau.toLowerCase()}) — ${s.piste.pourQuoi} ${s.raisons[0] || ''}`),
+        ``,
+        `Ton portrait complet et tes atouts sont dans « Espace Lycéen > Qui es-tu ? ». Dis-moi ce qui t'attire le plus, on affinera ensemble.`,
+      ].join('\n');
+    }
     const interests = profile.interests || 'tes centres d’intérêt';
     const qualities = profile.qualities || 'tes qualités';
     return [
@@ -116,19 +221,24 @@ function buildReply(input: string, profile: Profile, goals: Goal[], applications
 }
 
 export default function AgentPage({ profile, goals, applications, onAddGoal }: { profile: Profile; goals: Goal[]; applications: Application[]; onAddGoal: (g: Goal) => void }) {
+  const lyceeInitial = (() => { try { return loadLycee(); } catch { return undefined; } })();
   const [messages, setMessages] = useState<Msg[]>([
-    { id: 'm1', role: 'agent', text: `Salut ${profile.firstName || ''} 👋 Je suis l’agent CapHorizon. Je peux t’aider à évaluer un salaire, trouver une orientation qui te ressemble, améliorer ton CV ou planifier tes prochaines étapes. Qu’est-ce que tu veux faire ?` }
+    { id: 'm1', role: 'agent', text: `Salut ${profile.firstName || ''} 👋 Je suis CapHorizon, ton conseiller d'orientation et ton soutien scolaire. Je peux t'aider à choisir une filière qui te ressemble, analyser tes notes, bâtir ton plan après le BAC, gérer ton stress d'examen, ou estimer un salaire réel en FCFA.${lyceeInitial?.classe ? ` Je vois que tu es en ${lyceeInitial.classe}${lyceeInitial.serie ? ` série ${lyceeInitial.serie}` : ''} — je peux m'appuyer sur tes notes, tes vœux et tes penchants de l'Espace Lycéen.` : ''} Qu'est-ce qui te préoccupe en ce moment ?` }
   ]);
   const [input, setInput] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  const lyceeDataMemo = (() => { try { return loadLycee(); } catch { return undefined; } })();
   const quick = [
-    'Estime mon salaire réel',
+    ...(lyceeDataMemo?.matieres.length ? ['Analyse mes notes'] : []),
+    ...(lyceeDataMemo?.classe ? ['Fais-moi un plan après le BAC'] : []),
+    ...(lyceeDataMemo?.psycho.interets.length ? ['Fais mon portrait'] : []),
     'Quelle orientation pour moi ?',
+    'Je stresse avant les examens',
+    'Estime mon salaire réel',
     'Comment améliorer mon CV ?',
-    'Quel est mon plan d’action ?',
-  ];
+  ].slice(0, 7);
 
   async function send(text: string) {
     const value = text.trim();
@@ -138,8 +248,12 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
     setMessages(nextMessages);
     setInput('');
 
+    // Données de l'Espace Lycéen (notes, plan, penchants) — l'agent s'y connecte
+    let lyceeData: LyceeData | undefined;
+    try { lyceeData = loadLycee(); } catch { lyceeData = undefined; }
+
     // local commands first
-    const local = buildReply(value, profile, goals, applications);
+    const local = buildReply(value, profile, goals, applications, lyceeData);
     if (local.startsWith('__ADD_GOAL__::')) {
       const [, title, category] = local.split('::');
       onAddGoal({ id: uid('goal'), title, category: (category as Goal['category']) || 'emploi', status: 'todo', due: '' });
@@ -155,6 +269,7 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
         body: JSON.stringify({
           messages: nextMessages.map(m => ({ role: m.role, text: m.text })),
           profile, goals, applications,
+          lycee: lyceeData ? buildLyceeSummary(lyceeData) : null,
         }),
       });
       const data = await r.json();
@@ -165,11 +280,11 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
         const reason = data?.error === 'NO_API_KEY'
           ? "Mode conseil local (aucune clé IA configurée côté serveur)."
           : (data?.message ? `Mode conseil local (${data.message})` : "Mode conseil local.");
-        const fallback = buildReply(value, profile, goals, applications);
+        const fallback = buildReply(value, profile, goals, applications, lyceeData);
         setMessages(m => [...m, { id: uid('m'), role: 'agent', text: `${fallback}\n\n—\n_${reason}_` }]);
       }
     } catch (e) {
-      const fallback = buildReply(value, profile, goals, applications);
+      const fallback = buildReply(value, profile, goals, applications, lyceeData);
       setMessages(m => [...m, { id: uid('m'), role: 'agent', text: `${fallback}\n\n—\n_Mode conseil local (serveur IA injoignable)._` }]);
     } finally {
       setLoading(false);
@@ -177,19 +292,32 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
   }
 
 
-  const context = useMemo(() => ([
-    { k: 'Objectif', v: profile.targetRole || '—' },
-    { k: 'Ville', v: profile.city || '—' },
-    { k: 'Salaire visé', v: profile.targetSalary ? `${profile.targetSalary.toLocaleString('fr-FR')} FCFA/mois` : '—' },
-    { k: 'Compétences', v: profile.skills.slice(0,4).join(', ') || '—' },
-  ]), [profile]);
+  const context = useMemo(() => {
+    const base = [
+      { k: 'Objectif', v: profile.targetRole || '—' },
+      { k: 'Ville', v: profile.city || '—' },
+      { k: 'Salaire visé', v: profile.targetSalary ? `${profile.targetSalary.toLocaleString('fr-FR')} FCFA/mois` : '—' },
+      { k: 'Compétences', v: profile.skills.slice(0, 4).join(', ') || '—' },
+    ];
+    try {
+      const l = loadLycee();
+      const extra: Array<{ k: string; v: string }> = [];
+      if (l.classe || l.serie) extra.push({ k: 'Lycée', v: [l.classe, l.serie ? `Série ${l.serie}` : ''].filter(Boolean).join(' ') });
+      const st = computeStats(l);
+      if (st.moyenneGenerale !== null) extra.push({ k: 'Moyenne générale', v: `${fmtNote(st.moyenneGenerale)}/20` });
+      if (l.voeux.length) extra.push({ k: 'Vœux post-BAC', v: `${l.voeux.length} vœu(x)` });
+      if (l.jalonsFaits.length) extra.push({ k: 'Étapes du plan', v: `${l.jalonsFaits.length} faite(s)` });
+      if (l.psycho.interets.length) extra.push({ k: 'Penchants', v: l.psycho.interets.slice(0, 3).map(id => labelOf(INTERETS, id)).join(', ') });
+      return [...base, ...extra];
+    } catch { return base; }
+  }, [profile]);
 
   return (
     <div className="page-grid">
       <div className="section-head">
         <div>
           <h2 className="section-title">Agent IA — Conseiller</h2>
-          <p className="section-sub">Un conseiller qui s’appuie sur ton profil pour te guider (budget, orientation, CV, plan d’action).</p>
+          <p className="section-sub">Psychologue scolaire et conseiller d’orientation : il s’appuie sur ton profil, tes notes, ton plan après le BAC et tes penchants pour t’accompagner — sans jargon, et il calcule juste.</p>
         </div>
         <button className="nb-btn" onClick={()=>setShowKey(v=>!v)}><span className="material-symbols-outlined" style={{fontSize:18}}>settings</span>Connexion IA</button>
       </div>
