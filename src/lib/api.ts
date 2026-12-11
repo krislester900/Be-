@@ -16,7 +16,7 @@ async function req<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-export type User = { id: string; email: string; name: string; provider?: string; avatar_url?: string };
+export type User = { id: string; email: string; name: string; provider?: string; avatar_url?: string; isAdmin?: boolean };
 
 export const api = {
   me: () => req<{ user: User | null }>('/api/auth/me'),

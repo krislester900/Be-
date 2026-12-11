@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { Profile, Goal, Application } from '../lib/types';
 import { uid } from '../lib/storage';
+import { useAuth } from '../lib/auth';
 import {
   loadLycee, computeStats, buildPortrait, JALONS, INTERETS, VALEURS, STYLES, ENVIRONNEMENTS,
   moyenneSujet, fmtNote, scorePistes, type LyceeData,
@@ -9,6 +10,33 @@ import {
 type Msg = { id: string; role: 'user' | 'agent'; text: string };
 
 function fmtFCFA(n: number) { return `${Math.round(n).toLocaleString('fr-FR')} FCFA`; }
+
+/** Mise en forme propre des réponses : titres, gras, listes — aucun symbole de code visible. */
+function renderInline(text: string, prefix: string): ReactNode[] {
+  return text.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`)/g).map((part, i) => {
+    const key = `${prefix}-${i}`;
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) return <strong key={key}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) return <em key={key}>{part.slice(1, -1)}</em>;
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return <code key={key} style={{ background: '#F2F0E8', border: '1.5px solid #111', borderRadius: 5, padding: '0 5px', fontFamily: '"Source Code Pro",monospace', fontSize: 12 }}>{part.slice(1, -1)}</code>;
+    }
+    return <span key={key}>{part}</span>;
+  });
+}
+function renderRich(text: string): ReactNode[] {
+  return String(text || '').split('\n').map((line, idx) => {
+    const trimmed = line.trim();
+    const key = `line-${idx}`;
+    if (!trimmed) return <div key={key} style={{ height: 6 }} />;
+    const heading = trimmed.match(/^#{1,4}\s+(.*)$/);
+    if (heading) return <div key={key} style={{ fontFamily: '"Wix Madefor Display",sans-serif', fontSize: 16, fontWeight: 800, margin: '10px 0 4px' }}>{renderInline(heading[1], key)}</div>;
+    const bullet = trimmed.match(/^[-•]\s+(.*)$/);
+    if (bullet) return <div key={key} style={{ display: 'flex', gap: 8, marginLeft: 2 }}><span aria-hidden="true" style={{ fontWeight: 800 }}>•</span><span>{renderInline(bullet[1], key)}</span></div>;
+    const numbered = trimmed.match(/^(\d+)[.)]\s+(.*)$/);
+    if (numbered) return <div key={key} style={{ display: 'flex', gap: 8, marginLeft: 2 }}><span style={{ fontWeight: 800, color: '#0047FF', flexShrink: 0 }}>{numbered[1]}.</span><span>{renderInline(numbered[2], key)}</span></div>;
+    return <div key={key}>{renderInline(trimmed, key)}</div>;
+  });
+}
 
 function labelOf(list: Array<{ id: string; label: string }>, id: string) { return list.find(x => x.id === id)?.label || id; }
 
@@ -221,6 +249,8 @@ function buildReply(input: string, profile: Profile, goals: Goal[], applications
 }
 
 export default function AgentPage({ profile, goals, applications, onAddGoal }: { profile: Profile; goals: Goal[]; applications: Application[]; onAddGoal: (g: Goal) => void }) {
+  const { user } = useAuth();
+  const isAdmin = Boolean(user?.isAdmin);
   const lyceeInitial = (() => { try { return loadLycee(); } catch { return undefined; } })();
   const [messages, setMessages] = useState<Msg[]>([
     { id: 'm1', role: 'agent', text: `Salut ${profile.firstName || ''} 👋 Je suis CapHorizon, ton conseiller d'orientation et ton soutien scolaire. Je peux t'aider à choisir une filière qui te ressemble, analyser tes notes, bâtir ton plan après le BAC, gérer ton stress d'examen, ou estimer un salaire réel en FCFA.${lyceeInitial?.classe ? ` Je vois que tu es en ${lyceeInitial.classe}${lyceeInitial.serie ? ` série ${lyceeInitial.serie}` : ''} — je peux m'appuyer sur tes notes, tes vœux et tes penchants de l'Espace Lycéen.` : ''} Qu'est-ce qui te préoccupe en ce moment ?` }
@@ -235,6 +265,7 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
     ...(lyceeDataMemo?.classe ? ['Fais-moi un plan après le BAC'] : []),
     ...(lyceeDataMemo?.psycho.interets.length ? ['Fais mon portrait'] : []),
     'Quelle orientation pour moi ?',
+    'Quel temps fait-il à Abidjan ?',
     'Je stresse avant les examens',
     'Estime mon salaire réel',
     'Comment améliorer mon CV ?',
@@ -277,9 +308,11 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
         setMessages(m => [...m, { id: uid('m'), role: 'agent', text: data.reply }]);
       } else {
         // fallback local si pas de clé / erreur
-        const reason = data?.error === 'NO_API_KEY'
-          ? "Mode conseil local (aucune clé IA configurée côté serveur)."
-          : (data?.message ? `Mode conseil local (${data.message})` : "Mode conseil local.");
+        const reason = isAdmin
+          ? (data?.error === 'NO_API_KEY'
+            ? "Mode conseil local (aucune clé IA configurée côté serveur)."
+            : (data?.message ? `Mode conseil local (${data.message})` : "Mode conseil local."))
+          : "Mode conseil local.";
         const fallback = buildReply(value, profile, goals, applications, lyceeData);
         setMessages(m => [...m, { id: uid('m'), role: 'agent', text: `${fallback}\n\n—\n_${reason}_` }]);
       }
@@ -319,10 +352,10 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
           <h2 className="section-title">Agent IA — Conseiller</h2>
           <p className="section-sub">Psychologue scolaire et conseiller d’orientation : il s’appuie sur ton profil, tes notes, ton plan après le BAC et tes penchants pour t’accompagner — sans jargon, et il calcule juste.</p>
         </div>
-        <button className="nb-btn" onClick={()=>setShowKey(v=>!v)}><span className="material-symbols-outlined" style={{fontSize:18}}>settings</span>Connexion IA</button>
+        {isAdmin && <button className="nb-btn" onClick={()=>setShowKey(v=>!v)}><span className="material-symbols-outlined" style={{fontSize:18}}>settings</span>Connexion IA</button>}
       </div>
 
-      {showKey && (
+      {showKey && isAdmin && (
         <section className="nb-card" style={{padding:20, background:'#FFFDF0'}}>
           <h3 style={{margin:'0 0 6px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Connexion IA de l’agent</h3>
           <p style={{margin:'0 0 12px', color:'#434657', fontSize:14}}>
@@ -354,7 +387,7 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
                   background: m.role==='user' ? '#DDE1FF' : '#FFFFFF',
                   boxShadow:'3px 3px 0 #111', whiteSpace:'pre-wrap', fontSize:14, lineHeight:'21px'
                 }}>
-                  {m.text}
+                  {renderRich(m.text)}
                 </div>
               </div>
             ))}

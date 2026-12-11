@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDb, uid, hashPassword, verifyPassword, createSession, getSessionUser, deleteSession, replaceJobsForSource, listCompanyJobs, pruneJobsFromSources } from './server/db.mjs';
 import { fetchAllCompanyJobs } from './server/jobs.mjs';
+import { getLiveContext, wantsWeather } from './server/web.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Charge .env a cote de server.mjs (secrets locaux, jamais commites).
@@ -33,6 +34,11 @@ const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || '';
 const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b:free';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'auto').toLowerCase(); // auto | openrouter | gemini
+// Compte administrateur : seul ce compte voit les informations sensibles
+// (configuration IA/OAuth, détails techniques) dans l'interface et l'API.
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'krislester900@gmail.com').toLowerCase();
+function isAdminEmail(email) { return String(email || '').toLowerCase() === ADMIN_EMAIL; }
+
 function activeAiProvider() {
   if (AI_PROVIDER === 'openrouter' && OPENROUTER_API_KEY) return 'openrouter';
   if (AI_PROVIDER === 'gemini' && GEMINI_API_KEY) return 'gemini';
@@ -119,7 +125,7 @@ async function handleRegister(req, res) {
     .run(id, email, String(name||'').trim().slice(0,80), hashPassword(password), 'email', new Date().toISOString());
   const sess = createSession(db, id);
   setSessionCookie(res, sess.token);
-  return json(res, 200, { user: { id, email, name: String(name||'').trim().slice(0,80), provider: 'email', avatar_url: null } });
+  return json(res, 200, { user: { id, email, name: String(name||'').trim().slice(0,80), provider: 'email', avatar_url: null, isAdmin: isAdminEmail(email) } });
 }
 
 async function handleLogin(req, res) {
@@ -131,7 +137,7 @@ async function handleLogin(req, res) {
   }
   const sess = createSession(db, row.id);
   setSessionCookie(res, sess.token);
-  return json(res, 200, { user: { id: row.id, email: row.email, name: row.name, provider: row.provider, avatar_url: null } });
+  return json(res, 200, { user: { id: row.id, email: row.email, name: row.name, provider: row.provider, avatar_url: null, isAdmin: isAdminEmail(row.email) } });
 }
 
 async function handleLogout(req, res) {
@@ -146,7 +152,7 @@ async function handleMe(req, res) {
   if (!user) return json(res, 200, { user: null });
   // fetch provider info from db
   const row = db.prepare('SELECT provider, avatar_url FROM users WHERE id=?').get(user.id);
-  return json(res, 200, { user: { ...user, provider: row?.provider || 'email', avatar_url: row?.avatar_url || null } });
+  return json(res, 200, { user: { ...user, isAdmin: isAdminEmail(user.email), provider: row?.provider || 'email', avatar_url: row?.avatar_url || null } });
 }
 
 // --- OAuth helpers ---
@@ -502,7 +508,8 @@ AUTRES SUJETS (même exigence):
 
 RÈGLES DE LANGAGE:
 - Français simple, chaleureux, tutoiement; phrases courtes et listes courtes. Un élève doit tout comprendre sans savoir coder.
-- Aucun jargon technique (jamais de mention d'API, de modèle, de prompt ou de code). Aucune promesse de "scanner tout internet".
+- Aucun jargon technique (jamais de mention d'API, de modèle, de prompt ou de code). Si la question est factuelle ou générale (météo, capitale, définition, calcul, culture), réponds DIRECTEMENT à la question en premier, avec les données fournies si présentes ; l'écoute et l'encouragement soutiennent la réponse, ils ne la remplacent jamais. Ne réponds jamais par une formule d'empathie générique à la place de la réponse. Tu sais aussi répondre aux questions générales comme un assistant IA bien informé (culture générale, sciences, maths expliquées, aide aux devoirs avec la méthode et pas juste la réponse, météo et infos récupérées en direct quand une section « DONNÉES » est fournie ci-dessous). Pour ces questions générales, réponds simplement et justement, sans ramener l'élève de force vers l'orientation.
+- Quand une section de données en direct (météo, Wikipédia) est fournie dans le contexte, appuie-toi dessus en la reformulant naturellement, sans citer de liens bruts ni de code. Pour la météo sans données en direct fournies, dis honnêtement que tu ne peux pas vérifier le temps réel et ne donne aucun chiffre précis inventé.
 - Ne prétends jamais connaître des dates officielles précises d'inscription ou de concours si elles ne sont pas dans les données: dis de vérifier auprès de l'université/école ou du ministère.
 - Reste concis mais complet; la qualité du calcul et de l'écoute prime sur la longueur.
 
@@ -562,11 +569,6 @@ async function handleChat(req, res) {
   try {
     const body = await readBody(req);
     const { messages = [], profile = {}, goals = [], applications = [], lycee = null } = body;
-    const provider = activeAiProvider();
-    if (!provider) {
-      return json(res, 200, { reply: null, error: 'NO_API_KEY', message: "Aucune clé IA configurée côté serveur (OPENROUTER_API_KEY ou GEMINI_API_KEY dans .env)." });
-    }
-    const system = systemPrompt(profile, goals, applications, lycee);
     const mapped = [];
     for (const m of messages.slice(-20)) {
       const role = m.role === 'agent' || m.role === 'assistant' ? 'assistant' : 'user';
@@ -575,6 +577,21 @@ async function handleChat(req, res) {
       mapped.push({ role, text });
     }
     if (mapped.length === 0) return json(res, 400, { error: 'EMPTY', message: 'Message vide.' });
+
+    // Internet (conditions réelles) : météo en direct, résumés Wikipédia...
+    const lastUserText = [...mapped].reverse().find(m => m.role === 'user')?.text || '';
+    const live = await getLiveContext(lastUserText, profile, lycee);
+    // Météo : réponse directe depuis les données réelles (fiable, sans quota IA).
+    if (live?.directReply && wantsWeather(lastUserText)) {
+      return json(res, 200, { reply: live.directReply, provider: 'live' });
+    }
+    const system = systemPrompt(profile, goals, applications, lycee) + (live?.context ? `\n\n${live.context}` : '');
+
+    const provider = activeAiProvider();
+    if (!provider) {
+      if (live?.directReply) return json(res, 200, { reply: live.directReply, provider: 'live' });
+      return json(res, 200, { reply: null, error: 'NO_API_KEY', message: "Aucune clé IA configurée côté serveur (OPENROUTER_API_KEY ou GEMINI_API_KEY dans .env)." });
+    }
 
     if (provider === 'openrouter') {
       try {
@@ -621,7 +638,14 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = req.url || '/';
     if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Origin': process.env.CORS_ORIGIN || '', 'Access-Control-Allow-Credentials':'true', 'Access-Control-Allow-Headers':'Content-Type', 'Access-Control-Allow-Methods':'GET,POST,PUT,OPTIONS' }); return res.end(); }
-    if (req.method === 'GET' && url === '/api/health') return json(res, 200, { ok: true, hasKey: Boolean(activeAiProvider()), provider: activeAiProvider(), model: activeAiModel(), ai: { provider: activeAiProvider(), model: activeAiModel(), openrouter: Boolean(OPENROUTER_API_KEY), gemini: Boolean(GEMINI_API_KEY) }, auth: true, db: true, oauth: { google: Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET), linkedin: Boolean(LINKEDIN_CLIENT_ID && LINKEDIN_CLIENT_SECRET) } });
+    if (req.method === 'GET' && url === '/api/health') {
+      const healthUser = getSessionUser(db, (parseCookies(req).ch_session || ''));
+      const adminView = Boolean(healthUser && isAdminEmail(healthUser.email));
+      const base = { ok: true, auth: true, db: true };
+      return json(res, 200, adminView
+        ? { ...base, hasKey: Boolean(activeAiProvider()), provider: activeAiProvider(), model: activeAiModel(), ai: { provider: activeAiProvider(), model: activeAiModel(), openrouter: Boolean(OPENROUTER_API_KEY), gemini: Boolean(GEMINI_API_KEY) }, oauth: { google: Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET), linkedin: Boolean(LINKEDIN_CLIENT_ID && LINKEDIN_CLIENT_SECRET) } }
+        : base);
+    }
     if (req.method === 'POST' && url.startsWith('/api/chat')) return await handleChat(req, res);
     if (req.method === 'POST' && url === '/api/auth/register') return await handleRegister(req, res);
     if (req.method === 'POST' && url === '/api/auth/login') return await handleLogin(req, res);
