@@ -9,6 +9,7 @@ import AgentPage from './pages/AgentPage';
 import Suivi from './pages/Suivi';
 import AuthPage from './pages/AuthPage';
 import FeedbackPage from './pages/FeedbackPage';
+import LyceePage from './pages/LyceePage';
 import { useAppState } from './hooks/useAppState';
 import { useAuth } from './lib/auth';
 
@@ -24,6 +25,7 @@ export default function App() {
         <Route path="/cv" element={<CVBuilder profile={state.profile} cvStyle={state.cvStyle} onProfileChange={(profile)=>setState(s=>({...s, profile}))} onStyleChange={(cvStyle)=>setState(s=>({...s, cvStyle}))} />} />
         <Route path="/emploi" element={<Emploi profile={state.profile} applications={state.applications} onApplicationsChange={(applications)=>setState(s=>({...s, applications}))} />} />
         <Route path="/orientation" element={<Orientation profile={state.profile} />} />
+        <Route path="/lycee" element={<LyceePage profile={state.profile} onProfileChange={(profile) => setState(s => ({...s, profile}))} onAddGoal={(goal) => setState(s => ({...s, goals:[goal, ...s.goals]}))} />} />
         <Route path="/agent" element={<AgentPage profile={state.profile} goals={state.goals} applications={state.applications} onAddGoal={(goal)=>setState(s=>({...s, goals:[goal, ...s.goals]}))} />} />
         <Route path="/suivi" element={<Suivi goals={state.goals} applications={state.applications} onGoalsChange={(goals)=>setState(s=>({...s, goals}))} onApplicationsChange={(applications)=>setState(s=>({...s, applications}))} />} />
         <Route path="/connexion" element={<AuthPage />} />

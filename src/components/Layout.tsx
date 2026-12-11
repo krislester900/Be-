@@ -10,6 +10,7 @@ const nav = [
   { to: '/profil', icon: 'person', label: 'Mon profil', section: 'Mon espace' },
   { to: '/cv', icon: 'description', label: 'Mon CV', section: 'Mon espace' },
   { to: '/suivi', icon: 'track_changes', label: 'Mon suivi', section: 'Mon espace' },
+  { to: '/lycee', icon: 'school', label: 'Espace Lycéen', section: 'Mon espace' },
   { to: '/emploi', icon: 'work', label: 'Jobs Matches CI', section: 'Trouver ma voie' },
   { to: '/orientation', icon: 'explore', label: 'Orientation & Écoles', section: 'Trouver ma voie' },
   { to: '/agent', icon: 'smart_toy', label: 'Agent IA', section: 'Trouver ma voie' },
@@ -30,6 +31,7 @@ function titleFor(path: string) {
   if (path.startsWith('/cv')) return 'Constructeur de CV';
   if (path.startsWith('/emploi')) return 'Jobs Matches — Côte d’Ivoire';
   if (path.startsWith('/orientation')) return 'Orientation & Écoles';
+  if (path.startsWith('/lycee')) return 'Espace Lycéen';
   if (path.startsWith('/agent')) return 'Agent IA — Conseiller';
   if (path.startsWith('/suivi')) return 'Mon suivi';
   if (path.startsWith('/connexion')) return 'Connexion / Compte';

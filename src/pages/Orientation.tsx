@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { NavLink } from 'react-router-dom';
 import MapView, { type MapMarker } from '../components/MapView';
 import type { Profile } from '../lib/types';
 import { fetchNearbyPlaces, geocodeCity, reverseGeocode, placePopup, mapsSearchUrl, type Place, type GeoPoint } from '../lib/geo';
@@ -126,7 +127,9 @@ export default function Orientation({ profile }: { profile: Profile }) {
           <h2 className="section-title">Orientation & écoles</h2>
           <p className="section-sub">Des pistes adaptées à <strong>toi</strong> (goûts, aptitudes, but) — pas seulement aux notes. Et des établissements réels autour de toi.</p>
         </div>
-        <button className="nb-btn yellow" onClick={()=>{ setShow(true); document.getElementById('pistes-recommandees')?.scrollIntoView({behavior:'smooth', block:'start'}); }}><span className="material-symbols-outlined" style={{fontSize:18}}>auto_awesome</span>Voir mes recommandations</button>
+        <span style={{display:'flex', gap:8, flexWrap:'wrap'}}>
+          <NavLink to="/lycee" className="nb-btn"><span className="material-symbols-outlined" style={{fontSize:18}}>school</span>Espace Lycéen</NavLink>
+          <button className="nb-btn yellow" onClick={()=>{ setShow(true); document.getElementById('pistes-recommandees')?.scrollIntoView({behavior:'smooth', block:'start'}); }}><span className="material-symbols-outlined" style={{fontSize:18}}>auto_awesome</span>Voir mes recommandations</button></span>
       </div>
 
       <div className="two-col">
