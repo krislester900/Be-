@@ -380,7 +380,14 @@ async function handleGetState(req, res) {
     applications: safeParse(row.applications_json, []),
     cvStyle: safeParse(row.cv_style_json, { template:'moderne', accent:'#0047FF' }),
     lycee: safeParse(row.lycee_json, {}),
-    chatMessages: safeParse(row.chat_json, []),
+    chatConversations: (() => {
+      const parsed = safeParse(row.chat_json, []);
+      if (Array.isArray(parsed)) {
+        const messages = parsed.filter(m => m && (m.role === 'user' || m.role === 'agent') && typeof m.text === 'string');
+        return { conversations: messages.length ? [{ id: 'conv-default', title: 'Conversation', updatedAt: '', messages }] : [], activeId: messages.length ? 'conv-default' : null };
+      }
+      return parsed && Array.isArray(parsed.conversations) ? parsed : { conversations: [], activeId: null };
+    })(),
     updatedAt: row.updated_at,
   }});
 }
@@ -394,10 +401,23 @@ async function handlePutState(req, res) {
   const applications = Array.isArray(body.applications) ? body.applications : [];
   const cvStyle = body.cvStyle && typeof body.cvStyle === 'object' ? body.cvStyle : { template:'moderne', accent:'#0047FF' };
   const lycee = body.lycee && typeof body.lycee === 'object' ? body.lycee : {};
-  const chatMessages = (Array.isArray(body.chatMessages) ? body.chatMessages : [])
+  const sanitizeMessages = (arr) => (Array.isArray(arr) ? arr : [])
     .filter(m => m && (m.role === 'user' || m.role === 'agent') && typeof m.text === 'string')
     .slice(-80)
     .map(m => ({ id: String(m.id || '').slice(0, 40), role: m.role, text: m.text.slice(0, 4000) }));
+  let chatData;
+  if (body.chatConversations && Array.isArray(body.chatConversations.conversations)) {
+    const conversations = body.chatConversations.conversations.slice(0, 30).map(c => ({
+      id: String(c?.id || 'conv').slice(0, 60),
+      title: String(c?.title || 'Conversation').slice(0, 80),
+      updatedAt: String(c?.updatedAt || ''),
+      messages: sanitizeMessages(c?.messages),
+    }));
+    chatData = { conversations, activeId: body.chatConversations.activeId || conversations[0]?.id || null };
+  } else {
+    const messages = sanitizeMessages(body.chatMessages);
+    chatData = { conversations: messages.length ? [{ id: 'conv-default', title: 'Conversation', updatedAt: '', messages }] : [], activeId: messages.length ? 'conv-default' : null };
+  }
   const now = new Date().toISOString();
   db.prepare(`
     INSERT INTO user_state (user_id,profile_json,goals_json,applications_json,cv_style_json,lycee_json,chat_json,updated_at)
@@ -405,7 +425,7 @@ async function handlePutState(req, res) {
     ON CONFLICT(user_id) DO UPDATE SET profile_json=excluded.profile_json, goals_json=excluded.goals_json,
       applications_json=excluded.applications_json, cv_style_json=excluded.cv_style_json,
       lycee_json=excluded.lycee_json, chat_json=excluded.chat_json, updated_at=excluded.updated_at
-  `).run(user.id, JSON.stringify(profile), JSON.stringify(goals), JSON.stringify(applications), JSON.stringify(cvStyle), JSON.stringify(lycee), JSON.stringify(chatMessages), now);
+  `).run(user.id, JSON.stringify(profile), JSON.stringify(goals), JSON.stringify(applications), JSON.stringify(cvStyle), JSON.stringify(lycee), JSON.stringify(chatData), now);
   return json(res, 200, { ok: true, updatedAt: now });
 }
 

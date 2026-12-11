@@ -23,9 +23,22 @@ function mergeRemote(s: AppState, remote: any, user: User): AppState {
           voeux: Array.isArray(remoteLycee.voeux) ? remoteLycee.voeux : s.lycee.voeux,
         }
       : s.lycee,
-    chatMessages: Array.isArray(remote?.chatMessages) && remote.chatMessages.length > (s.chatMessages?.length || 0)
-      ? remote.chatMessages
-      : s.chatMessages,
+    conversations: (() => {
+      const remoteConvs: any[] = Array.isArray(remote?.chatConversations?.conversations) ? remote.chatConversations.conversations : [];
+      if (!remoteConvs.length) return s.conversations;
+      const byId = new Map<string, any>((s.conversations || []).map(c => [c.id, c]));
+      for (const rc of remoteConvs) {
+        const local = byId.get(rc.id);
+        if (!local || String(rc.updatedAt || '') > String(local.updatedAt || '')) byId.set(rc.id, rc);
+      }
+      return [...byId.values()].sort((a: any, b: any) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))).slice(0, 30);
+    })(),
+    activeConversationId: (() => {
+      const mergedIds = new Set([...(s.conversations || []).map(c => c.id), ...((remote?.chatConversations?.conversations || []).map((c: any) => c.id))]);
+      const remoteActive = remote?.chatConversations?.activeId;
+      if (remoteActive && mergedIds.has(remoteActive)) return remoteActive;
+      return s.activeConversationId;
+    })(),
   };
 }
 

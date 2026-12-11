@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Profile, Goal, Application } from '../lib/types';
-import { uid, type ChatMessage } from '../lib/storage';
+import { uid, type Conversation } from '../lib/storage';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { executeAgentSkill } from '../lib/agentSkills';
@@ -12,15 +12,15 @@ import {
 
 type Msg = { id: string; role: 'user' | 'agent'; text: string };
 
-const CHAT_KEY = 'caphorizon_chat_v1';
-function loadChatSaved(): Msg[] | null {
+const CONVS_KEY = 'caphorizon_conversations_v1';
+function loadConvsSaved(): { conversations: Conversation[]; activeId: string | null } | null {
   try {
-    const raw = localStorage.getItem(CHAT_KEY);
+    const raw = localStorage.getItem(CONVS_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return null;
-    const msgs = parsed.filter((m: any) => m && (m.role === 'user' || m.role === 'agent') && typeof m.text === 'string').slice(-80);
-    return msgs.length ? msgs : null;
+    if (!Array.isArray(parsed?.conversations)) return null;
+    const conversations = parsed.conversations.filter((c: any) => c && typeof c.id === 'string' && Array.isArray(c.messages)).slice(0, 30);
+    return conversations.length ? { conversations, activeId: typeof parsed.activeId === 'string' ? parsed.activeId : null } : null;
   } catch { return null; }
 }
 
@@ -320,26 +320,73 @@ function buildReply(input: string, profile: Profile, goals: Goal[], applications
   ].join('\n');
 }
 
-export default function AgentPage({ profile, goals, applications, onAddGoal, chatMessages, onChatMessagesChange }: { profile: Profile; goals: Goal[]; applications: Application[]; onAddGoal: (g: Goal) => void; chatMessages?: ChatMessage[]; onChatMessagesChange?: (m: ChatMessage[]) => void }) {
+export default function AgentPage({ profile, goals, applications, onAddGoal, chatConversations, onConversationsChange }: { profile: Profile; goals: Goal[]; applications: Application[]; onAddGoal: (g: Goal) => void; chatConversations?: { conversations: Conversation[]; activeId: string | null } | null; onConversationsChange?: (conversations: Conversation[], activeId: string | null) => void }) {
   const { user } = useAuth();
   const isAdmin = Boolean(user?.isAdmin);
   const welcomeMsg = (): Msg => ({ id: 'm1', role: 'agent', text: `Salut ${profile.firstName ? `${profile.firstName} ` : ''}👋 Comment ça va ? T'es prêt à te lancer ? Dis-moi ce qui te préoccupe, je suis là pour t'aider.` });
-  const [messages, setMessages] = useState<Msg[]>(() => loadChatSaved() ?? (chatMessages && chatMessages.length ? chatMessages : [welcomeMsg()]));
-  const messagesRef = useRef(messages);
-  messagesRef.current = messages;
+  function makeConv(msgs?: Msg[]): Conversation {
+    return { id: uid('conv'), title: 'Nouvelle discussion', updatedAt: new Date().toISOString(), messages: msgs && msgs.length ? msgs : [welcomeMsg()] };
+  }
+  const [convState, setConvState] = useState<{ conversations: Conversation[]; activeId: string }>(() => {
+    const saved = loadConvsSaved();
+    if (saved) return { conversations: saved.conversations, activeId: saved.activeId && saved.conversations.some(c => c.id === saved.activeId) ? saved.activeId : saved.conversations[0].id };
+    if (chatConversations?.conversations?.length) {
+      const convs = chatConversations.conversations;
+      return { conversations: convs, activeId: chatConversations.activeId && convs.some(c => c.id === chatConversations.activeId) ? chatConversations.activeId : convs[0].id };
+    }
+    const legacy = (() => { try { const raw = localStorage.getItem('caphorizon_chat_v1'); const arr = raw ? JSON.parse(raw) : null; return Array.isArray(arr) && arr.length ? arr : null; } catch { return null; } })();
+    const c = makeConv(legacy || undefined);
+    if (legacy) c.title = 'Conversation';
+    return { conversations: [c], activeId: c.id };
+  });
+  const [showConvs, setShowConvs] = useState(false);
+  const conversations = convState.conversations;
+  const activeId = convState.activeId;
+  const activeConv = conversations.find(c => c.id === activeId) || conversations[0];
+  const messages: Msg[] = activeConv?.messages || [];
+  const setMessages = (v: Msg[] | ((m: Msg[]) => Msg[])) => {
+    setConvState(prev => ({
+      ...prev,
+      conversations: prev.conversations.map(c => c.id !== prev.activeId ? c : { ...c, messages: (typeof v === 'function' ? v(c.messages) : v).slice(-80), updatedAt: new Date().toISOString() }),
+    }));
+  };
   useEffect(() => {
-    if (chatMessages && chatMessages.length > messagesRef.current.length) setMessages(chatMessages);
+    try { localStorage.setItem(CONVS_KEY, JSON.stringify({ conversations: conversations.slice(0, 30), activeId })); } catch {}
+    onConversationsChange?.(conversations, activeId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chatMessages]);
+  }, [conversations, activeId]);
   useEffect(() => {
-    try { localStorage.setItem(CHAT_KEY, JSON.stringify(messages.slice(-80))); } catch {}
-    onChatMessagesChange?.(messages.slice(-80) as ChatMessage[]);
+    if (!chatConversations?.conversations?.length) return;
+    setConvState(prev => {
+      const byId = new Map(prev.conversations.map(c => [c.id, c] as const));
+      let changed = false;
+      for (const rc of chatConversations.conversations) {
+        const local = byId.get(rc.id);
+        if (!local || String(rc.updatedAt || '') > String(local.updatedAt || '')) { byId.set(rc.id, rc); changed = true; }
+      }
+      if (!changed) return prev;
+      const merged = [...byId.values()].sort((x, y) => String(y.updatedAt || '').localeCompare(String(x.updatedAt || ''))).slice(0, 30);
+      const aid = chatConversations.activeId && merged.some(c => c.id === chatConversations.activeId) ? chatConversations.activeId : prev.activeId;
+      return { conversations: merged, activeId: aid };
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages]);
+  }, [chatConversations]);
+  function newConversation() {
+    const c = makeConv();
+    setConvState(prev => ({ conversations: [c, ...prev.conversations].slice(0, 30), activeId: c.id }));
+    setShowConvs(true);
+  }
+  function deleteConversation(id: string) {
+    if (!window.confirm('Supprimer cette conversation ? Cette action est définitive.')) return;
+    setConvState(prev => {
+      const rest = prev.conversations.filter(c => c.id !== id);
+      if (!rest.length) { const c = makeConv(); return { conversations: [c], activeId: c.id }; }
+      return { conversations: rest, activeId: prev.activeId === id ? rest[0].id : prev.activeId };
+    });
+  }
   function clearChat() {
-    if (!window.confirm('Effacer toute la conversation avec l’agent ? Tes autres données (profil, notes, plan) ne sont pas touchées.')) return;
-    try { localStorage.removeItem(CHAT_KEY); } catch {}
-    setMessages([welcomeMsg()]);
+    if (!activeConv) return;
+    deleteConversation(activeConv.id);
   }
   // Données live : le contexte se rafraîchit dès que notes/plan/profil changent
   // (autre onglet, retour sur la page, mise à jour dans l'Espace Lycéen...).
@@ -404,6 +451,10 @@ export default function AgentPage({ profile, goals, applications, onAddGoal, cha
     const nextMessages = [...messages, user];
     setMessages(nextMessages);
     setInput('');
+    if (activeConv?.title === 'Nouvelle discussion') {
+      const titre = value.slice(0, 42);
+      setConvState(prev => ({ ...prev, conversations: prev.conversations.map(c => c.id === prev.activeId ? { ...c, title: titre } : c) }));
+    }
 
     // Données de l'Espace Lycéen (notes, plan, penchants) — l'agent s'y connecte
     let lyceeData: LyceeData | undefined;
@@ -513,7 +564,44 @@ export default function AgentPage({ profile, goals, applications, onAddGoal, cha
       </div>
 
       {pageTab === 'discussion' ? (
-        <section className="nb-card agent-chat agent-chat-full" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+        <>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <button type="button" className={`nb-btn ${showConvs ? 'primary' : ''}`} style={{ padding: '9px 12px' }} onClick={() => setShowConvs(v => !v)} aria-expanded={showConvs}>
+            <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">history</span>Conversations ({conversations.length})
+          </button>
+          <button type="button" className="nb-btn yellow" style={{ padding: '9px 12px' }} onClick={newConversation}>
+            <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">add</span>Nouvelle discussion
+          </button>
+          {activeConv && <span className="nb-tag" style={{ background: '#fff', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{activeConv.title}</span>}
+        </div>
+        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+        {showConvs && (
+          <aside className="nb-card" style={{ padding: 14, flex: '1 1 250px', maxWidth: 340, display: 'flex', flexDirection: 'column', gap: 8 }} aria-label="Anciennes conversations">
+            <div style={{ fontWeight: 800, fontSize: 14 }}>Tes discussions</div>
+            {conversations.map(c => {
+              const lastUser = [...c.messages].reverse().find(m => m.role === 'user')?.text || c.messages[c.messages.length - 1]?.text || '';
+              const dateLabel = c.updatedAt && !Number.isNaN(Date.parse(c.updatedAt))
+                ? new Date(c.updatedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' · ' + new Date(c.updatedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+                : '';
+              return (
+                <div key={c.id} style={{ display: 'flex', gap: 6, alignItems: 'stretch' }}>
+                  <button type="button" onClick={() => setConvState(prev => ({ ...prev, activeId: c.id }))}
+                    className="nb-card-sm" style={{ flex: 1, minWidth: 0, padding: '10px 12px', boxShadow: 'none', background: c.id === activeId ? '#FFFBE6' : '#fff', cursor: 'pointer', textAlign: 'left' }}
+                    aria-pressed={c.id === activeId}>
+                    <div style={{ fontWeight: 800, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.title}</div>
+                    <div style={{ fontSize: 11, color: '#434657', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lastUser}</div>
+                    {dateLabel && <div style={{ fontSize: 11, color: '#434657' }}>{dateLabel}</div>}
+                  </button>
+                  <button type="button" className="icon-btn" style={{ width: 38, boxShadow: 'none', flexShrink: 0, color: '#BA1A1A' }} aria-label={`Supprimer la conversation ${c.title}`} onClick={() => deleteConversation(c.id)}>
+                    <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">delete</span>
+                  </button>
+                </div>
+              );
+            })}
+            {conversations.length === 0 && <p style={{ fontSize: 13, color: '#434657', margin: 0 }}>Aucune discussion pour le moment.</p>}
+          </aside>
+        )}
+        <section className="nb-card agent-chat agent-chat-full" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: '2 1 420px', minWidth: 0 }} aria-label="Conversation avec l'agent">
           <div style={{ padding: '12px 16px', borderBottom: '2px solid #111', background: '#fff', display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{ width: 36, height: 36, borderRadius: 8, background: '#0047FF', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #111', flexShrink: 0 }}>
               <span className="material-symbols-outlined" style={{ fontSize: 20 }}>smart_toy</span>
@@ -567,6 +655,8 @@ export default function AgentPage({ profile, goals, applications, onAddGoal, cha
             </form>
           </div>
         </section>
+        </div>
+        </>
       ) : (
         <div className="page-grid" style={{ gap: 16 }}>
           {showKey && isAdmin && (

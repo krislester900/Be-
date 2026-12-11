@@ -2,6 +2,7 @@ import type { Profile, Goal, Application, CVStyle } from './types';
 import { DEFAULT_LYCEE, LYCEE_STORAGE_KEY, type LyceeData } from './lycee';
 
 export type ChatMessage = { id: string; role: 'user' | 'agent'; text: string };
+export type Conversation = { id: string; title: string; updatedAt: string; messages: ChatMessage[] };
 
 // v2: intentionally new key so old mock/demo data saved under v1 is discarded (empty by default)
 const KEY = 'caphorizon_v2';
@@ -14,7 +15,8 @@ export interface AppState {
   cvStyle: CVStyle;
   onboarded: boolean;
   lycee: LyceeData;
-  chatMessages: ChatMessage[];
+  conversations: Conversation[];
+  activeConversationId: string | null;
 }
 
 export const defaultProfile: Profile = {
@@ -59,7 +61,8 @@ export const defaultState: AppState = {
   cvStyle: { template: 'moderne', accent: '#0047FF' },
   onboarded: false,
   lycee: JSON.parse(JSON.stringify(DEFAULT_LYCEE)),
-  chatMessages: [],
+  conversations: [],
+  activeConversationId: null,
 };
 
 export function loadState(): AppState {
@@ -83,9 +86,19 @@ export function loadState(): AppState {
         jalonsFaits: Array.isArray(parsed.lycee?.jalonsFaits) ? parsed.lycee.jalonsFaits : [],
         voeux: Array.isArray(parsed.lycee?.voeux) ? parsed.lycee.voeux : [],
       },
-      chatMessages: Array.isArray(parsed.chatMessages)
-        ? parsed.chatMessages.filter((m: any) => m && (m.role === 'user' || m.role === 'agent') && typeof m.text === 'string').slice(-80)
-        : [],
+      conversations: (() => {
+        const cleanMsgs = (arr: any) => Array.isArray(arr)
+          ? arr.filter((m: any) => m && (m.role === 'user' || m.role === 'agent') && typeof m.text === 'string').slice(-80)
+          : [];
+        if (Array.isArray(parsed.conversations) && parsed.conversations.length) {
+          return parsed.conversations.slice(0, 30).map((c: any) => ({
+            id: String(c?.id || 'conv'), title: String(c?.title || 'Conversation'), updatedAt: String(c?.updatedAt || ''), messages: cleanMsgs(c?.messages),
+          }));
+        }
+        const legacy = cleanMsgs(parsed.chatMessages);
+        return legacy.length ? [{ id: 'conv-default', title: 'Conversation', updatedAt: '', messages: legacy }] : [];
+      })(),
+      activeConversationId: typeof parsed.activeConversationId === 'string' ? parsed.activeConversationId : null,
     };
   } catch {
     return defaultState;
@@ -100,6 +113,7 @@ export function clearSavedState() {
   localStorage.removeItem(KEY);
   localStorage.removeItem(LYCEE_STORAGE_KEY);
   localStorage.removeItem('caphorizon_chat_v1');
+  localStorage.removeItem('caphorizon_conversations_v1');
   OLD_KEYS.forEach(k => localStorage.removeItem(k));
 }
 
