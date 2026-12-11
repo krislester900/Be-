@@ -3,7 +3,17 @@
 //  - Résumés Wikipédia (fr) pour les questions générales
 // L'agent reçoit ces données dans son contexte et les reformule humainement.
 
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
 const UA = 'CapHorizon/1.0 (agent conversationnel, usage éducatif)';
+const execFileAsync = promisify(execFile);
+
+// Dernier recours réseau : curl (parfois plus fiable que fetch dans certains environnements).
+async function fetchJsonCurl(url) {
+  const { stdout } = await execFileAsync('curl', ['-s', '-m', '20', '-H', `User-Agent: ${UA}`, '-H', 'Accept: application/json', url], { timeout: 25000, maxBuffer: 2 * 1024 * 1024 });
+  return JSON.parse(stdout);
+}
 
 async function fetchJson(url, timeoutMs = 20000, attempts = 2) {
   let lastError = null;
@@ -21,6 +31,7 @@ async function fetchJson(url, timeoutMs = 20000, attempts = 2) {
     }
     await new Promise(r => setTimeout(r, 600));
   }
+  try { return await fetchJsonCurl(url); } catch {}
   throw lastError || new Error('Réseau indisponible');
 }
 
@@ -170,7 +181,10 @@ export async function getLiveContext(lastUserText, profile, lycee) {
   try {
     if (wantsWeather(lastUserText)) {
       const city = detectCity(lastUserText, profile, lycee);
-      const w = await getWeather(city);
+      let w = null;
+      for (let i = 0; i < 2 && !w; i++) {
+        try { w = await getWeather(city); } catch { w = null; }
+      }
       if (w) return w;
     }
     if (wantsWiki(lastUserText)) {

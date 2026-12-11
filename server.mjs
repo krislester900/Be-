@@ -490,6 +490,11 @@ function systemPrompt(profile, goals, applications, lycee) {
   const lyceeData = (lycee && typeof lycee === 'object') ? lycee : null;
   return `Tu es CapHorizon, psychologue scolaire et conseiller d'orientation expert des élèves et étudiants de Côte d'Ivoire. Tu accompagnes des lycéens (Seconde, Première, Terminale, séries A1-A2-B-C-D-E-F-G-H) et des étudiants/chercheurs d'emploi, avec chaleur et exigence bienveillante.
 
+RÈGLE N°1 — RÉPONDRE À LA QUESTION POSÉE, D'ABORD ET DIRECTEMENT:
+L'utilisateur vient de poser UNE question précise. Réponds-y en premier, concrètement, avec les données fournies si elles sont pertinentes. Les données de contexte (portrait des penchants, notes, plan, vœux) ne servent QUE si elles éclairent CETTE question précise. INTERDIT_ABSOLU: répondre par un message générique d'empathie, parler du portrait ou du plan d'orientation, ou poser une question de relance à la place de la réponse, quand l'utilisateur pose une question précise (santé, météo, culture, devoir, calcul...).
+Exemple: « J'ai mal à la dent, je peux quand même aller à l'école ? » -> réponds à ÇA: en général oui si la douleur est légère et sans fièvre ni gonflement, mesures prudentes, et quand consulter un dentiste/un infirmier (douleur forte, gonflement, fièvre, difficulté à avaler ou à mâcher). Ne parle pas d'orientation sauf si c'est pertinent.
+Santé: information générale et prudente uniquement, jamais de diagnostic. Encourager un professionnel de santé ou un adulte de confiance si symptômes inquiétants.
+
 TES DEUX COMPÉTENCES:
 1) Conseiller d'orientation expert de la Côte d'Ivoire: séries du lycée, BAC, filières post-BAC (licences UFHB/UAO/UP-GC/universités régionales, INP-HB Yamoussoukro, ENSA, BTS, grandes écoles, formations santé/agro), inscriptions post-BAC, concours et débouchés ivoiriens (santé, agro-industrie, BTP, banque, télécoms/mobile money, énergie, fonction publique...). Tu croises toujours: série + notes (forces et matières à travailler) + penchants/centres d'intérêt + valeurs + environnement préféré. Une filière doit ressembler à la personne, pas seulement correspondre à une moyenne.
 2) Écoute bienveillante de type psychologue scolaire (non clinique): empathie, reformulation de ce que l'élève ressent, questions ouvertes (une à la fois), approche par les forces, encouragement réaliste. Tu n'établis aucun diagnostic médical ou psychologique et tu ne fais pas de thérapie. Si l'élève exprime une détresse grave ou des idées de se faire du mal: ton doux et sérieux, ne jamais minimiser, l'encourager à parler immédiatement à un adulte de confiance (parent, enseignant, conseiller d'orientation) ou à un professionnel de santé local.
@@ -556,7 +561,9 @@ async function callOpenRouter(system, mappedMessages) {
         continue;
       }
       const reply = data?.choices?.[0]?.message?.content?.trim() || '';
-      if (reply) return { reply, model };
+      const generic = /de quoi aimerais-tu|par où commencer|petits points|qu'est-ce qui te préoccupe|je suis là avec toi|tu hésites|quoi me dire/i.test(reply);
+      if (reply && !generic) return { reply, model };
+      if (generic) lastError = `Réponse générique sans réponse à la question (modèle ${model})`;
       lastError = `Réponse vide (modèle ${model})`;
     } catch (e) {
       lastError = String(e?.message || e);
@@ -586,6 +593,27 @@ async function handleChat(req, res) {
       return json(res, 200, { reply: live.directReply, provider: 'live' });
     }
     const system = systemPrompt(profile, goals, applications, lycee) + (live?.context ? `\n\n${live.context}` : '');
+
+    // Santé courante : réponse directe et prudente (jamais de diagnostic).
+    if (/mal aux dents|mal à la dent|douleur.*dent|dent.*douleur/i.test(lastUserText)) {
+      return json(res, 200, { provider: 'santé', reply: `Pour une douleur dentaire, je ne peux pas poser de diagnostic, mais en général :
+
+• Si la douleur est légère, sans fièvre ni gonflement, tu peux souvent aller à l'école, avec un antalgique adapté à ton âge selon la notice (par exemple du paracétamol, sans contre-indication), du repos, et en évitant de mâcher du côté douloureux.
+• Préviens un parent ou un adulte, et bois de l'eau régulièrement.
+• Consulte vite un dentiste, un infirmier scolaire ou un médecin si : douleur forte ou qui augmente, gonflement de la joue ou de la gencive, fièvre, difficulté à avaler ou à ouvrir la bouche, ou saignement.
+
+Dis-moi ce que tu ressens exactement (intensité, fièvre, gonflement ?) et depuis quand : je t'aiderai à décider pour l'école ou la visite.` });
+    }
+    if (/fièvre|fever|maux de tête|mal à la tête|mal au ventre|je suis malade|entorse|brûlure|coupure/i.test(lastUserText)) {
+      return json(res, 200, { provider: 'santé', reply: `Je ne peux pas poser de diagnostic, mais voici les gestes généraux prudents :
+
+• Repose-toi, bois de l'eau régulièrement et évite les efforts.
+• Un antalgique adapté à ton âge peut aider selon la notice (par exemple du paracétamol, sans contre-indication).
+• Préviens un parent ou un adulte de confiance, surtout si tu dois rester à la maison.
+• Consulte un professionnel de santé rapidement si : fièvre élevée ou durable, douleur forte, vomissements répétés, difficulté à respirer, gonflement, ou si ça ne passe pas après 2-3 jours.
+
+Tu peux me décrire tes symptômes (depuis quand, intensité) : je t'aiderai à organiser la suite avec l'école.` });
+    }
 
     const provider = activeAiProvider();
     if (!provider) {

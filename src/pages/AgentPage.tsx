@@ -1,7 +1,8 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Profile, Goal, Application } from '../lib/types';
 import { uid } from '../lib/storage';
 import { useAuth } from '../lib/auth';
+import { NavLink } from 'react-router-dom';
 import {
   loadLycee, computeStats, buildPortrait, JALONS, INTERETS, VALEURS, STYLES, ENVIRONNEMENTS,
   moyenneSujet, fmtNote, scorePistes, type LyceeData,
@@ -93,6 +94,18 @@ function buildReply(input: string, profile: Profile, goals: Goal[], applications
       !viable ? `Pistes concrètes : viser ${fmtFCFA(salary + Math.abs(afterSavings))} net, réduire le transport (poste plus proche/télétravail), ou revoir l’objectif d’épargne.` : `Piste : si tu veux augmenter ta marge, vise un salaire au-dessus de ${fmtFCFA(salary + 100)} ou réduis le transport.`,
       '',
       `Tu veux que j’ajoute un objectif “Budget” dans ton suivi ? (écris : "ajoute objectif budget")`
+    ].join('\n');
+  }
+
+  // --- Question précise de santé règle (répondre directement, sans diagnostic) ---
+  if (q.match(/mal à la dent|mal aux dents|dent|maux de tête|mal à la tête|fièvre|fever|mal au ventre|malade|blessure|entorse|coupure|brûlure/)) {
+    return [
+      `Pour une douleur dentaire, je ne peux pas poser de diagnostic, mais en général :`,
+      `• Si la douleur est légère, sans fièvre ni gonflement, beaucoup d'élèves peuvent aller à l'école — avec un antalgique adapté à ton âge selon la notice (par exemple du paracétamol, si tu n'as pas de contre-indication), du repos, et en évitant de mâcher du côté douloureux.`,
+      `• Préviens un parent ou un adulte, et bois de l'eau régulièrement.`,
+      `• Consulte vite un dentiste, un infirmier scolaire ou un médecin si : douleur forte ou qui augmente, gonflement de la joue ou de la gencive, fièvre, difficulté à avaler ou à ouvrir la bouche, ou saignement.`,
+      ``,
+      `Dis-moi ce que tu ressens exactement (intensité, fièvre, gonflement ?) et de quand ça date : je t'aiderai à décider et à organiser ton retour à l'école ou ta visite.`,
     ].join('\n');
   }
 
@@ -258,6 +271,12 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
   const [input, setInput] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [pageTab, setPageTab] = useState<'discussion' | 'parametres'>('discussion');
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages, loading, pageTab]);
 
   const lyceeDataMemo = (() => { try { return loadLycee(); } catch { return undefined; } })();
   const quick = [
@@ -345,57 +364,55 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
     } catch { return base; }
   }, [profile]);
 
+  const pageTabBtn = (key: typeof pageTab, label: string, icon: string) => (
+    <button type="button" onClick={() => setPageTab(key)} className={`nb-btn ${pageTab === key ? 'primary' : ''}`} style={{ padding: '9px 14px' }} aria-pressed={pageTab === key}>
+      <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">{icon}</span>{label}
+    </button>
+  );
+
   return (
-    <div className="page-grid">
-      <div className="section-head">
+    <div className="page-grid" style={{ gap: 14 }}>
+      <div className="section-head" style={{ marginBottom: 0, alignItems: 'center' }}>
         <div>
-          <h2 className="section-title">Agent IA — Conseiller</h2>
-          <p className="section-sub">Psychologue scolaire et conseiller d’orientation : il s’appuie sur ton profil, tes notes, ton plan après le BAC et tes penchants pour t’accompagner — sans jargon, et il calcule juste.</p>
+          <h2 className="section-title" style={{ fontSize: 22, lineHeight: '28px' }}>Agent CapHorizon</h2>
+          <p className="section-sub" style={{ marginTop: 2 }}>Psychologue scolaire & conseiller d’orientation — pose ta question, je réponds directement.</p>
         </div>
-        {isAdmin && <button className="nb-btn" onClick={()=>setShowKey(v=>!v)}><span className="material-symbols-outlined" style={{fontSize:18}}>settings</span>Connexion IA</button>}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} role="tablist" aria-label="Discussion et paramètres">
+          {pageTabBtn('discussion', 'Discussion', 'chat')}
+          {pageTabBtn('parametres', 'Paramètres', 'settings')}
+        </div>
       </div>
 
-      {showKey && isAdmin && (
-        <section className="nb-card" style={{padding:20, background:'#FFFDF0'}}>
-          <h3 style={{margin:'0 0 6px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Connexion IA de l’agent</h3>
-          <p style={{margin:'0 0 12px', color:'#434657', fontSize:14}}>
-            L’agent utilise une IA hébergée via le serveur : par défaut <strong>OpenRouter</strong> (modèles gratuits performants), sinon Gemini. La clé reste côté serveur (<code>OPENROUTER_API_KEY</code> dans le fichier <code>.env</code>) et n’est jamais exposée dans le navigateur. Sans clé, l’agent bascule en mode conseil local (règles intégrées).
-          </p>
-          <div className="nb-card-sm" style={{padding:12, boxShadow:'none', background:'#fff'}}>
-            <div style={{fontSize:13, color:'#333'}}><strong>Pour activer l’IA :</strong> crée une clé gratuite sur <strong>openrouter.ai</strong>, puis mets <code>OPENROUTER_API_KEY=sk-or-...</code> dans le fichier <code>.env</code> du serveur et redémarre-le. Modèle par défaut : <code>nvidia/nemotron-3-ultra-550b-a55b:free</code> (modifiable via <code>OPENROUTER_MODEL</code>). Alternative : <code>GEMINI_API_KEY</code> (Google AI Studio).</div>
-          </div>
-        </section>
-      )}
-
-      <div className="two-col">
-        <section className="nb-card agent-chat" style={{padding:0, overflow:'hidden', display:'flex', flexDirection:'column', minHeight:520}}>
-          <div style={{padding:'14px 16px', borderBottom:'2px solid #111', background:'#fff', display:'flex', alignItems:'center', gap:10}}>
-            <div style={{width:36, height:36, borderRadius:8, background:'#0047FF', color:'#fff', display:'flex', alignItems:'center', justifyContent:'center', border:'2px solid #111'}}>
-              <span className="material-symbols-outlined" style={{fontSize:20}}>smart_toy</span>
+      {pageTab === 'discussion' ? (
+        <section className="nb-card agent-chat agent-chat-full" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ padding: '12px 16px', borderBottom: '2px solid #111', background: '#fff', display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ width: 36, height: 36, borderRadius: 8, background: '#0047FF', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #111', flexShrink: 0 }}>
+              <span className="material-symbols-outlined" style={{ fontSize: 20 }}>smart_toy</span>
             </div>
-            <div>
-              <div style={{fontWeight:800}}>CapHorizon Agent</div>
-              <div style={{fontSize:12, color:'#434657'}}>Conseiller profil · budget · orientation</div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 800 }}>CapHorizon Agent</div>
+              <div style={{ fontSize: 12, color: '#434657', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Orientation · Notes · Plan après BAC · Budget · Questions générales</div>
             </div>
+            <span className="nb-tag" style={{ background: '#CFF7EC', marginLeft: 'auto', whiteSpace: 'nowrap' }}>En ligne</span>
           </div>
 
-          <div style={{padding:16, flex:1, overflow:'auto', display:'flex', flexDirection:'column', gap:12, background:'#FAF9F5'}}>
+          <div ref={scrollRef} style={{ padding: 16, flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 12, background: '#FAF9F5' }}>
             {messages.map(m => (
-              <div key={m.id} style={{display:'flex', justifyContent: m.role==='user' ? 'flex-end' : 'flex-start'}}>
+              <div key={m.id} style={{ display: 'flex', justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start' }}>
                 <div style={{
-                  maxWidth: '85%', padding:'12px 14px', border:'2px solid #111', borderRadius:12,
-                  background: m.role==='user' ? '#DDE1FF' : '#FFFFFF',
-                  boxShadow:'3px 3px 0 #111', whiteSpace:'pre-wrap', fontSize:14, lineHeight:'21px'
+                  maxWidth: '85%', padding: '12px 14px', border: '2px solid #111', borderRadius: 12,
+                  background: m.role === 'user' ? '#DDE1FF' : '#FFFFFF',
+                  boxShadow: '3px 3px 0 #111', whiteSpace: 'pre-wrap', fontSize: 14, lineHeight: '21px'
                 }}>
                   {renderRich(m.text)}
                 </div>
               </div>
             ))}
             {loading && (
-              <div style={{display:'flex', justifyContent:'flex-start'}}>
+              <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
                 <div className="thinking-bubble" aria-label="L’agent réfléchit">
                   <div className="thinking-avatar">
-                    <span className="material-symbols-outlined" style={{fontSize:16}}>smart_toy</span>
+                    <span className="material-symbols-outlined" style={{ fontSize: 16 }}>smart_toy</span>
                   </div>
                   <div>
                     <div className="thinking-label">CapHorizon réfléchit…</div>
@@ -408,46 +425,63 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
             )}
           </div>
 
-          <div style={{padding:12, borderTop:'2px solid #111', background:'#fff'}}>
-            <div className="agent-quick" style={{display:'flex', gap:8, flexWrap:'wrap', marginBottom:10}}>
-              {quick.map(q => <button key={q} className="nb-chip" style={{cursor:'pointer'}} onClick={()=>send(q)}>{q}</button>)}
+          <div style={{ padding: 12, borderTop: '2px solid #111', background: '#fff' }}>
+            <div className="agent-quick" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+              {quick.map(q => <button key={q} className="nb-chip" style={{ cursor: 'pointer' }} onClick={() => send(q)}>{q}</button>)}
             </div>
-            <form onSubmit={(e)=>{e.preventDefault(); send(input);}} style={{display:'flex', gap:8}}>
-              <input className="nb-input" value={input} onChange={e=>setInput(e.target.value)} placeholder="Pose ta question (budget, orientation, CV...)" />
-              <button type="submit" className="nb-btn primary" disabled={loading} aria-busy={loading}><span className="material-symbols-outlined" style={{fontSize:18}}>{loading ? 'hourglass_top' : 'send'}</span></button>
+            <form onSubmit={(e) => { e.preventDefault(); send(input); }} style={{ display: 'flex', gap: 8 }}>
+              <input className="nb-input" value={input} onChange={e => setInput(e.target.value)} placeholder="Pose ta question (notes, orientation, budget, météo, culture…)" />
+              <button type="submit" className="nb-btn primary" disabled={loading} aria-busy={loading} aria-label="Envoyer"><span className="material-symbols-outlined" style={{ fontSize: 18 }}>{loading ? 'hourglass_top' : 'send'}</span></button>
             </form>
           </div>
         </section>
+      ) : (
+        <div className="page-grid" style={{ gap: 16 }}>
+          {showKey && isAdmin && (
+            <section className="nb-card" style={{ padding: 20, background: '#FFFDF0' }}>
+              <h3 style={{ margin: '0 0 6px', fontFamily: '"Wix Madefor Display",sans-serif', fontSize: 18, fontWeight: 700 }}>Connexion IA de l’agent <span className="nb-tag" style={{ background: '#FFD600' }}>Admin</span></h3>
+              <p style={{ margin: '0 0 12px', color: '#434657', fontSize: 14 }}>
+                L’agent utilise une IA hébergée via le serveur : par défaut <strong>OpenRouter</strong> (modèles gratuits performants), sinon Gemini. La clé reste côté serveur (<code>OPENROUTER_API_KEY</code> dans le fichier <code>.env</code>) et n’est jamais exposée dans le navigateur. Sans clé, l’agent bascule en mode conseil local (règles intégrées).
+              </p>
+              <div className="nb-card-sm" style={{ padding: 12, boxShadow: 'none', background: '#fff' }}>
+                <div style={{ fontSize: 13, color: '#333' }}><strong>Pour activer l’IA :</strong> crée une clé gratuite sur <strong>openrouter.ai</strong>, puis mets <code>OPENROUTER_API_KEY=sk-or-...</code> dans le fichier <code>.env</code> du serveur et redémarre-le. Modèle par défaut : <code>nvidia/nemotron-3-ultra-550b-a55b:free</code> (modifiable via <code>OPENROUTER_MODEL</code>). Alternative : <code>GEMINI_API_KEY</code> (Google AI Studio).</div>
+              </div>
+            </section>
+          )}
 
-        <div className="page-grid" style={{gap:16}}>
-          <section className="nb-card" style={{padding:20}}>
-            <h3 style={{margin:'0 0 12px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Contexte utilisé</h3>
-            <div style={{display:'flex', flexDirection:'column', gap:10}}>
-              {context.map(c => (
-                <div key={c.k} style={{display:'flex', justifyContent:'space-between', gap:12, fontSize:14, borderBottom:'1px solid #E8E6DF', paddingBottom:8}}>
-                  <span style={{color:'#434657'}}>{c.k}</span><strong style={{textAlign:'right'}}>{c.v}</strong>
-                </div>
-              ))}
-            </div>
-            <p style={{fontSize:12, color:'#434657', margin:'12px 0 0'}}>L’agent s’appuie sur ces infos. Mets ton profil à jour pour des conseils plus précis.</p>
-          </section>
+          <div className="two-col">
+            <section className="nb-card" style={{ padding: 20 }}>
+              <h3 style={{ margin: '0 0 12px', fontFamily: '"Wix Madefor Display",sans-serif', fontSize: 18, fontWeight: 700 }}>Contexte utilisé</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {context.map(c => (
+                  <div key={c.k} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 14, borderBottom: '1px solid #E8E6DF', paddingBottom: 8 }}>
+                    <span style={{ color: '#434657' }}>{c.k}</span><strong style={{ textAlign: 'right' }}>{c.v}</strong>
+                  </div>
+                ))}
+              </div>
+              <p style={{ fontSize: 12, color: '#434657', margin: '12px 0 10px' }}>L’agent s’appuie sur ces infos (profil, notes, plan, penchants). Mets-les à jour pour des réponses plus justes.</p>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <NavLink to="/profil" className="nb-btn" style={{ padding: '8px 12px' }}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>person</span>Mon profil</NavLink>
+                <NavLink to="/lycee" className="nb-btn yellow" style={{ padding: '8px 12px' }}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>school</span>Espace Lycéen</NavLink>
+                {isAdmin && <button type="button" className="nb-btn" style={{ padding: '8px 12px' }} onClick={() => setShowKey(v => !v)}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>settings</span>{showKey ? 'Masquer la connexion IA' : 'Connexion IA (admin)'}</button>}
+              </div>
+            </section>
 
-          <section className="nb-card" style={{padding:20}}>
-            <h3 style={{margin:'0 0 12px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Ce que l’agent peut faire (MVP)</h3>
-            <ul style={{margin:0, paddingLeft:18, fontSize:14, lineHeight:'22px', color:'#333'}}>
-              <li>Calculer ton <strong>salaire réel</strong> (transport, charges, épargne).</li>
-              <li>Te proposer des <strong>pistes d’orientation</strong> selon tes goûts/aptitudes.</li>
-              <li>Te donner des conseils <strong>CV</strong> et prochaines étapes.</li>
-              <li>Ajouter un <strong>objectif</strong> dans ton suivi (ex. “ajoute objectif budget”).</li>
-            </ul>
-          </section>
-
-          <section className="nb-card" style={{padding:20, background:'#F3FFFA'}}>
-            <h3 style={{margin:'0 0 8px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>À venir (version IA connectée)</h3>
-            <p style={{margin:0, fontSize:14, color:'#333', lineHeight:'21px'}}>Connexion à un modèle IA via le backend (clé protégée), analyse du CV, réponses plus naturelles, et actions automatiques (recherche d’offres, création de plan, génération de CV). L’app restera gratuite pour les utilisateurs.</p>
-          </section>
+            <section className="nb-card" style={{ padding: 20 }}>
+              <h3 style={{ margin: '0 0 12px', fontFamily: '"Wix Madefor Display",sans-serif', fontSize: 18, fontWeight: 700 }}>Ce que l’agent peut faire</h3>
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: '22px', color: '#333' }}>
+                <li>Répondre à tes <strong>questions précises</strong> d’abord (santé générale prudente, culture, devoirs expliqués, météo en direct…)</li>
+                <li>Analyser tes <strong>notes</strong> et t’aider à choisir des <strong>filières qui te ressemblent</strong> (série, penchants, valeurs)</li>
+                <li>Bâtir ton <strong>plan après le BAC</strong> à partir de tes vœux et de tes étapes</li>
+                <li>Calculer ton <strong>salaire réel</strong> en FCFA (transport, charges, épargne) en détaillant le calcul</li>
+                <li>T’aider pour ton <strong>CV</strong>, tes candidatures et tes <strong>objectifs</strong> (ex. « ajoute objectif budget »)</li>
+                <li>T’écouter et t’aider à gérer le <strong>stress</strong> avant les examens, par petits pas</li>
+              </ul>
+              <p style={{ fontSize: 12, color: '#434657', margin: '12px 0 0', lineHeight: '18px' }}>Limites honnêtes : information générale (pas de diagnostic médical), pas de dates officielles inventées, météo via services en direct quand disponible.</p>
+            </section>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
