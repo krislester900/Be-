@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import MapView, { type MapMarker } from '../components/MapView';
+import Section from '../components/Section';
 import NbSelect from '../components/NbSelect';
 import type { Profile, Application } from '../lib/types';
 import { uid } from '../lib/storage';
@@ -305,8 +306,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
       </section>
 
       {/* Préférences fines */}
-      <section className={`nb-card ${mobileTab !== 'carte' ? 'mobile-section-hidden' : ''}`} style={{padding:20}}>
-        <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Affiner mes préférences</h3>
+      <Section title="Affiner mes préférences" icon="tune" className={mobileTab !== 'carte' ? 'mobile-section-hidden' : ''}>
         <p style={{margin:'0 0 16px', color:'#434657', fontSize:14}}>Ces choix servent à classer les entreprises et à construire tes recherches d’offres réelles en Côte d’Ivoire. Modifie-les à tout moment : les matches se recalculent.</p>
         <div className="filter-grid" style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:10}}>
           <div>
@@ -330,7 +330,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
             <div className="helper">Laisse vide pour utiliser la ville de ton profil.</div>
           </div>
         </div>
-      </section>
+      </Section>
 
       <div className="two-col">
         <section className={`nb-card ${mobileTab !== 'carte' ? 'mobile-section-hidden' : ''}`} style={{padding:0, overflow:'hidden'}}>
@@ -560,8 +560,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
           </section>
 
           {/* Entreprises sauvegardées */}
-          <section className={`nb-card ${mobileTab !== 'outils' ? 'mobile-section-hidden' : ''}`} style={{padding:20}}>
-            <h3 style={{margin:'0 0 10px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Mes entreprises sauvegardées {saved.length > 0 && <span className="nb-tag" style={{background:'#FFD600'}}>{saved.length}</span>}</h3>
+          <Section title="Mes entreprises sauvegardées" icon="star" className={mobileTab !== 'outils' ? 'mobile-section-hidden' : ''} right={saved.length > 0 ? <span className="nb-tag" style={{background:'#FFD600'}}>{saved.length}</span> : undefined}>
             {saved.length === 0 ? (
               <p style={{margin:0, fontSize:14, color:'#434657', lineHeight:'21px'}}>Clique sur « Sauver » sur une fiche entreprise pour la retrouver ici, même après avoir changé de ville dans la recherche.</p>
             ) : (
@@ -577,11 +576,10 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
                 ))}
               </div>
             )}
-          </section>
+          </Section>
 
           {/* Alertes de recherche */}
-          <section className={`nb-card ${mobileTab !== 'outils' ? 'mobile-section-hidden' : ''}`} style={{padding:20}}>
-            <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Alertes de recherche (CI)</h3>
+          <Section title="Alertes de recherche (CI)" icon="notifications_active" className={mobileTab !== 'outils' ? 'mobile-section-hidden' : ''}>
             <p style={{margin:'0 0 14px', color:'#434657', fontSize:14}}>Enregistre une recherche-type et relance-la en un clic dans les offres directes des entreprises. (Conservées sur cet appareil pour l’instant.)</p>
             <form onSubmit={createAlert}>
               <div className="field-row">
@@ -619,11 +617,10 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
                 ))}
               </div>
             )}
-          </section>
+          </Section>
 
           {/* Budget réel en FCFA */}
-          <section className={`nb-card ${mobileTab !== 'outils' ? 'mobile-section-hidden' : ''}`} style={{padding:20}}>
-            <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:20, fontWeight:700}}>Conseiller « salaire réel » — FCFA</h3>
+          <Section title="Conseiller « salaire réel » — FCFA" icon="account_balance_wallet" className={mobileTab !== 'outils' ? 'mobile-section-hidden' : ''}>
             <p style={{margin:'0 0 16px', color:'#434657', fontSize:14}}>Estime ce qu’il te reste vraiment en Côte d’Ivoire (transport SOTRA / woro-woro / taxi, logement, nourriture) et si une offre tient ton objectif d’épargne.</p>
             <div className="field-row">
               <div className="field"><label className="nb-label">Salaire net (FCFA/mois)</label><input className="nb-input" type="number" value={salary} onChange={e=>setSalary(Number(e.target.value))} /></div>
@@ -660,7 +657,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
                     : `Il te manque ${formatFCFA(Math.abs(afterSavings))}/mois pour atteindre ton objectif d’épargne. Pistes : réduire le transport (poste plus proche de ta commune, hybride), négocier le salaire, ou viser ${formatFCFA(salary + Math.abs(afterSavings))} net pour tenir ton plan.`}
               </div>
             </div>
-          </section>
+          </Section>
         </div>
       </div>
     </div>

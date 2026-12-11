@@ -4,6 +4,7 @@ import type { Goal, Profile } from '../lib/types';
 import { uid } from '../lib/storage';
 import { useLycee } from '../hooks/useLycee';
 import { JALONS } from '../lib/lycee';
+import Section from '../components/Section';
 import NbSelect from '../components/NbSelect';
 
 const PRIORITES = ['Choix 1', 'Choix 2', 'Choix 3', 'À confirmer'];
@@ -92,11 +93,7 @@ export default function LyceePlansPage({ profile, onProfileChange, onAddGoal }: 
       </section>
 
       {/* Jalons */}
-      <section className="nb-card" style={{ padding: 20 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'baseline' }}>
-          <h3 style={{ margin: 0, fontFamily: '"Wix Madefor Display",sans-serif', fontSize: 18, fontWeight: 700 }}>Mes étapes</h3>
-          <span className="nb-tag" style={{ background: '#FFD600' }}>{faits}/{jalons.length} fait{faits > 1 ? 's' : ''}</span>
-        </div>
+      <Section title="Mes étapes" icon="flag" right={<span className="nb-tag" style={{ background: '#FFD600' }}>{faits}/{jalons.length}</span>}>
         <div className="progress-track" style={{ marginTop: 12 }}><div className="progress-fill" style={{ width: `${jalons.length ? (faits / jalons.length) * 100 : 0}%` }} /></div>
         <p style={{ margin: '8px 0 0', fontSize: 13, color: '#434657' }}>
           {data.classe ? `Étapes adaptées à la ${data.classe.toLowerCase()}${data.serie ? ` (série ${data.serie})` : ''}.` : 'Choisis ta classe dans l’Espace Lycéen pour des étapes adaptées.'}
@@ -120,7 +117,7 @@ export default function LyceePlansPage({ profile, onProfileChange, onAddGoal }: 
           <NavLink to="/suivi" className="nb-btn yellow" style={{ padding: '9px 12px' }}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>track_changes</span>Mes objectifs</NavLink>
         </div>
         <p style={{ fontSize: 12, color: '#434657', margin: '10px 0 0' }}>Vœux et étapes conservés sur cet appareil. Les dates officielles d’inscription sont annoncées par les universités et grandes écoles.</p>
-      </section>
+      </Section>
     </div>
   );
 }

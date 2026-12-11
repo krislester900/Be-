@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import Section from '../components/Section';
 import type { AppState } from '../lib/storage';
 
 function pct(goals: AppState['goals']) {
@@ -67,14 +68,7 @@ export default function Dashboard({ state }: { state: AppState }) {
       </div>
 
       <div className="two-col">
-        <section className="nb-card" style={{padding:20}}>
-          <div style={{display:'flex', justifyContent:'space-between', alignItems:'flex-start', gap:10, marginBottom:14}}>
-            <div style={{minWidth:0}}>
-              <h3 style={{margin:0, fontFamily:'"Wix Madefor Display",sans-serif', fontSize:20, fontWeight:700}}>Prochaines étapes</h3>
-              <p className="section-sub" style={{marginTop:4}}>Ce qui te rapproche de ton objectif.</p>
-            </div>
-            <Link to="/suivi" className="nb-btn ghost" style={{flexShrink:0, whiteSpace:'nowrap'}}>Voir tout <span className="material-symbols-outlined" style={{fontSize:18}}>arrow_forward</span></Link>
-          </div>
+        <Section title="Prochaines étapes" icon="flag" right={<Link to="/suivi" className="nb-btn ghost" style={{flexShrink:0, whiteSpace:'nowrap'}}>Voir tout <span className="material-symbols-outlined" style={{fontSize:18}}>arrow_forward</span></Link>}>
           <div style={{display:'flex', flexDirection:'column', gap:10}}>
             {nextGoals.map(g => (
               <div key={g.id} className="nb-card-sm" style={{padding:14, display:'flex', alignItems:'center', justifyContent:'space-between', gap:10, flexWrap:'wrap', boxShadow:'none'}}>
@@ -90,16 +84,9 @@ export default function Dashboard({ state }: { state: AppState }) {
             ))}
             {nextGoals.length === 0 && <p style={{color:'#434657'}}>Aucun objectif en cours. <Link to="/suivi" style={{textDecoration:'underline'}}>Ajoute-en un</Link>.</p>}
           </div>
-        </section>
+        </Section>
 
-        <section className="nb-card" style={{padding:20}}>
-          <div style={{display:'flex', justifyContent:'space-between', alignItems:'flex-start', gap:10, marginBottom:14}}>
-            <div style={{minWidth:0}}>
-              <h3 style={{margin:0, fontFamily:'"Wix Madefor Display",sans-serif', fontSize:20, fontWeight:700}}>Candidatures récentes</h3>
-              <p className="section-sub" style={{marginTop:4}}>Où tu en es.</p>
-            </div>
-            <Link to="/suivi" className="nb-btn ghost" style={{flexShrink:0, whiteSpace:'nowrap'}}>Gérer</Link>
-          </div>
+        <Section title="Candidatures récentes" icon="work" right={<Link to="/suivi" className="nb-btn ghost" style={{flexShrink:0, whiteSpace:'nowrap'}}>Gérer</Link>}>
           <div style={{display:'flex', flexDirection:'column', gap:10}}>
             {recentApps.map(a => (
               <div key={a.id} className="nb-card-sm" style={{padding:14, boxShadow:'none'}}>
@@ -114,7 +101,7 @@ export default function Dashboard({ state }: { state: AppState }) {
             ))}
             {recentApps.length === 0 && <p style={{color:'#434657'}}>Aucune candidature pour l’instant. <Link to="/emploi" style={{textDecoration:'underline'}}>Explorer les offres</Link>.</p>}
           </div>
-        </section>
+        </Section>
       </div>
 
       <section className="nb-card" style={{padding:20}}>

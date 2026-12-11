@@ -121,35 +121,33 @@ export default function ProfilePage({ profile, onChange }: { profile: Profile; o
       {/* Photo + personnalisation + complétude */}
       <section className="nb-card" style={{ padding: 20 }}>
         <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-          <div style={{ textAlign: 'center', flex: '1 1 200px' }}>
-            <UserAvatar profile={form} user={user} size={96} />
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 10, flexWrap: 'wrap' }}>
-              <button type="button" className="nb-btn primary" style={{ padding: '8px 12px' }} onClick={() => fileRef.current?.click()}>
-                <span className="material-symbols-outlined" style={{ fontSize: 18 }}>photo_camera</span>{form.avatarUrl ? 'Changer' : 'Ajouter une photo'}
-              </button>
-              {form.avatarUrl && (
-                <button type="button" className="nb-btn" style={{ padding: '8px 12px', color: '#BA1A1A' }} onClick={() => set('avatarUrl', '')}>
-                  <span className="material-symbols-outlined" style={{ fontSize: 18 }}>delete</span>Retirer
+          <div style={{ display: 'flex', gap: 14, alignItems: 'center', flex: '1 1 260px', flexWrap: 'wrap' }}>
+            <UserAvatar profile={form} user={user} size={72} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="nb-btn primary" style={{ padding: '8px 12px' }} onClick={() => fileRef.current?.click()}>
+                  <span className="material-symbols-outlined" style={{ fontSize: 18 }}>photo_camera</span>{form.avatarUrl ? 'Changer' : 'Ajouter une photo'}
                 </button>
-              )}
-            </div>
-            <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => { handlePhoto(e.target.files?.[0] || null); e.target.value = ''; }} aria-label="Choisir une photo de profil" />
-            {photoError && <p style={{ color: '#BA1A1A', fontSize: 13, fontWeight: 600, margin: '8px 0 0' }}>{photoError}</p>}
-            <div style={{ marginTop: 12 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#434657', marginBottom: 6 }}>Ta couleur (initiales et anneau de la photo)</div>
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+                {form.avatarUrl && (
+                  <button type="button" className="nb-btn" style={{ padding: '8px 12px', color: '#BA1A1A' }} onClick={() => set('avatarUrl', '')}>
+                    <span className="material-symbols-outlined" style={{ fontSize: 18 }}>delete</span>Retirer
+                  </button>
+                )}
+              </div>
+              <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => { handlePhoto(e.target.files?.[0] || null); e.target.value = ''; }} aria-label="Choisir une photo de profil" />
+              {photoError && <p style={{ color: '#BA1A1A', fontSize: 13, fontWeight: 600, margin: 0 }}>{photoError}</p>}
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: '#434657' }}>Couleur :</span>
                 {AVATAR_COLORS.map(c => {
                   const sel = form.avatarColor === c.hex;
                   return (
                     <button key={c.hex} type="button" aria-label={`Couleur ${c.nom}`} aria-pressed={sel} onClick={() => pickAvatarColor(c.hex)}
-                      style={{ width: 36, height: 36, borderRadius: '50%', border: '2px solid #111', background: c.hex, cursor: 'pointer', boxShadow: sel ? '0 0 0 2px #fff, 0 0 0 4px #111' : '2px 2px 0 #111', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
-                      {sel && <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">check</span>}
+                      style={{ width: 30, height: 30, borderRadius: '50%', border: '2px solid #111', background: c.hex, cursor: 'pointer', boxShadow: sel ? '0 0 0 2px #fff, 0 0 0 4px #111' : '2px 2px 0 #111', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
+                      {sel && <span className="material-symbols-outlined" style={{ fontSize: 16 }} aria-hidden="true">check</span>}
                     </button>
                   );
                 })}
-              </div>
-              <div style={{ fontSize: 12, color: '#434657', marginTop: 6 }}>
-                Couleur choisie : <strong>{AVATAR_COLORS.find(c => c.hex === form.avatarColor)?.nom || 'Bleu'}</strong> — appliquée aussitôt, partout.
+                <span style={{ fontSize: 12, color: '#434657' }}><strong>{AVATAR_COLORS.find(c => c.hex === form.avatarColor)?.nom || 'Bleu'}</strong> · appliquée aussitôt</span>
               </div>
             </div>
           </div>

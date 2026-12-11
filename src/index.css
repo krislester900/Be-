@@ -475,6 +475,24 @@ input, select, textarea { font-family: inherit; }
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
   font-family: 'Source Code Pro', monospace; font-size: 11px; color: #434657; flex-shrink: 0;
 }
+
+/* Sections repliables : essentiel visible, options rangées dans des menus */
+.acc-headwrap {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 14px 16px; background: #fff;
+}
+.acc-title {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  font-family: 'Wix Madefor Display', sans-serif; font-size: 17px; font-weight: 700;
+}
+.acc-toggle { flex-shrink: 0; }
+.acc-chev { transition: transform .18s ease; }
+.acc-chev.open { transform: rotate(180deg); }
+.acc-body { padding: 4px 20px 20px; border-top: 2px solid var(--ink); background: #fff; }
+@media (max-width: 860px) {
+  .acc-body { padding: 4px 16px 16px; }
+  .acc-title { font-size: 16px; }
+}
 .splash-shutter { position: fixed; inset: 0; pointer-events: none; z-index: 50; overflow: hidden; }
 .splash-blade { position: absolute; top: 0; bottom: 0; left: -96px; right: -96px; border-left: 4px solid var(--ink); border-right: 4px solid var(--ink); }
 .splash-blade.cobalt { background: var(--cobalt); }

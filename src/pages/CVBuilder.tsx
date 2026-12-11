@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Profile, Experience, Education, CVStyle } from '../lib/types';
 import { uid } from '../lib/storage';
+import Section from '../components/Section';
 import NbSelect from '../components/NbSelect';
 
 function emptyExp(): Experience { return { id: uid('exp'), title: '', company: '', location: '', start: '', end: '', current: false, description: '' }; }
@@ -54,8 +55,7 @@ export default function CVBuilder({ profile, cvStyle, onProfileChange, onStyleCh
 
       <div className="cv-builder-grid" style={{display:'grid', gridTemplateColumns:'minmax(0, 520px) minmax(0, 1fr)', gap:24, alignItems:'start'}}>
         <div className={`page-grid ${mobileView !== 'edit' ? 'cv-mobile-hidden' : ''}`} style={{gap:16}}>
-          <section className="nb-card" style={{padding:20}}>
-            <h3 style={{margin:'0 0 12px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Modèle & style</h3>
+          <Section title="Modèle & style" icon="palette">
             <div className="field-row">
               <div className="field" style={{marginBottom:0}}>
                 <label className="nb-label">Modèle</label>
@@ -70,10 +70,9 @@ export default function CVBuilder({ profile, cvStyle, onProfileChange, onStyleCh
                 </div>
               </div>
             </div>
-          </section>
+          </Section>
 
-          <section className="nb-card" style={{padding:20}}>
-            <h3 style={{margin:'0 0 12px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>En-tête</h3>
+          <Section title="En-tête" icon="person" defaultOpen>
             <div className="field-row">
               <div className="field"><label className="nb-label">Prénom</label><input className="nb-input" value={form.firstName} onChange={e=>set('firstName', e.target.value)} /></div>
               <div className="field"><label className="nb-label">Nom</label><input className="nb-input" value={form.lastName} onChange={e=>set('lastName', e.target.value)} /></div>
@@ -84,18 +83,13 @@ export default function CVBuilder({ profile, cvStyle, onProfileChange, onStyleCh
               <div className="field"><label className="nb-label">Téléphone</label><input className="nb-input" value={form.phone} onChange={e=>set('phone', e.target.value)} /></div>
             </div>
             <div className="field" style={{marginBottom:0}}><label className="nb-label">Ville</label><input className="nb-input" value={form.city} onChange={e=>set('city', e.target.value)} /></div>
-          </section>
+          </Section>
 
-          <section className="nb-card" style={{padding:20}}>
-            <h3 style={{margin:'0 0 12px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Profil / résumé</h3>
+          <Section title="Profil / résumé" icon="notes">
             <textarea className="nb-input" rows={4} value={form.about} onChange={e=>set('about', e.target.value)} placeholder="Quelques lignes sur toi, ta motivation et ce que tu apportes." />
-          </section>
+          </Section>
 
-          <section className="nb-card" style={{padding:20}}>
-            <div style={{display:'flex', justifyContent:'space-between', gap:10, alignItems:'center', marginBottom:12}}>
-              <h3 style={{margin:0, fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Expériences</h3>
-              <button type="button" className="nb-btn" style={{padding:'8px 12px'}} onClick={()=>set('experiences', [...form.experiences, emptyExp()])}>+ Ajouter</button>
-            </div>
+          <Section title="Expériences" icon="work" defaultOpen right={<button type="button" className="nb-btn" style={{padding:'8px 12px'}} onClick={()=>set('experiences', [...form.experiences, emptyExp()])}>+ Ajouter</button>}>
             <div style={{display:'flex', flexDirection:'column', gap:12}}>
               {form.experiences.map((ex, i) => (
                 <div key={ex.id} className="nb-card-sm" style={{padding:14, boxShadow:'none', background:'#FAF9F5'}}>
@@ -117,13 +111,9 @@ export default function CVBuilder({ profile, cvStyle, onProfileChange, onStyleCh
               ))}
               {form.experiences.length === 0 && <p style={{color:'#434657', fontSize:14, margin:0}}>Aucune expérience. Ajoute un stage, un projet ou un job.</p>}
             </div>
-          </section>
+          </Section>
 
-          <section className="nb-card" style={{padding:20}}>
-            <div style={{display:'flex', justifyContent:'space-between', gap:10, alignItems:'center', marginBottom:12}}>
-              <h3 style={{margin:0, fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Formation</h3>
-              <button type="button" className="nb-btn" style={{padding:'8px 12px'}} onClick={()=>set('education', [...form.education, emptyEdu()])}>+ Ajouter</button>
-            </div>
+          <Section title="Formation" icon="school" defaultOpen right={<button type="button" className="nb-btn" style={{padding:'8px 12px'}} onClick={()=>set('education', [...form.education, emptyEdu()])}>+ Ajouter</button>}>
             <div style={{display:'flex', flexDirection:'column', gap:12}}>
               {form.education.map((ed, i) => (
                 <div key={ed.id} className="nb-card-sm" style={{padding:14, boxShadow:'none', background:'#FAF9F5'}}>
@@ -143,13 +133,12 @@ export default function CVBuilder({ profile, cvStyle, onProfileChange, onStyleCh
                 </div>
               ))}
             </div>
-          </section>
+          </Section>
 
-          <section className="nb-card" style={{padding:20}}>
-            <h3 style={{margin:'0 0 12px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Compétences & langues</h3>
+          <Section title="Compétences & langues" icon="star">
             <div className="field"><label className="nb-label">Compétences (séparées par des virgules)</label><input className="nb-input" value={form.skills.join(', ')} onChange={e=>set('skills', e.target.value.split(',').map(s=>s.trim()).filter(Boolean))} /></div>
             <div className="field" style={{marginBottom:0}}><label className="nb-label">Langues (séparées par des virgules)</label><input className="nb-input" value={form.languages.join(', ')} onChange={e=>set('languages', e.target.value.split(',').map(s=>s.trim()).filter(Boolean))} /></div>
-          </section>
+          </Section>
         </div>
 
         <div className={`cv-preview-wrap ${mobileView !== 'preview' ? 'cv-mobile-hidden' : ''}`} style={{position:'sticky', top:88}}>

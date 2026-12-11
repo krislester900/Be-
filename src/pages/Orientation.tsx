@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import MapView, { type MapMarker } from '../components/MapView';
+import Section from '../components/Section';
 import type { Profile } from '../lib/types';
 import { fetchNearbyPlaces, geocodeCity, reverseGeocode, placePopup, mapsSearchUrl, type Place, type GeoPoint } from '../lib/geo';
 
@@ -134,8 +135,7 @@ export default function Orientation({ profile }: { profile: Profile }) {
       </div>
 
       <div className="two-col">
-        <section className="nb-card" style={{padding:20}}>
-          <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:20, fontWeight:700}}>Ton profil d’orientation</h3>
+        <Section title="Ton profil d’orientation" icon="person" defaultOpen>
           <p style={{margin:'0 0 16px', color:'#434657', fontSize:14}}>Dis-nous qui tu es, on te propose des directions réalistes.</p>
           {field('diploma','Diplôme / niveau','Ex. Bac général')}
           <div className="field-row">
@@ -149,7 +149,7 @@ export default function Orientation({ profile }: { profile: Profile }) {
             {field('city','Ta ville / zone','Ex. Abidjan, Lyon...')}
           </div>
           <button className="nb-btn primary" onClick={()=>{ setShow(true); document.getElementById('pistes-recommandees')?.scrollIntoView({behavior:'smooth', block:'start'}); }}><span className="material-symbols-outlined" style={{fontSize:18}}>explore</span>Proposer des pistes</button>
-        </section>
+        </Section>
 
         <section className="nb-card" id="pistes-recommandees" style={{padding:20, scrollMarginTop:90}}>
           <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:20, fontWeight:700}}>Pistes recommandées pour toi</h3>
