@@ -21,16 +21,19 @@ const fmt = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} FCFA`;
 const stripAccents = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 function parseFrNumber(s: string): number | null {
-  const cleaned = String(s ?? '').replace(/[\s\u00a0]/g, '').replace(',', '.');
+  let cleaned = String(s ?? '').replace(/[\s\u00a0]/g, '');
+  // "250.000" = séparateur de milliers ; "12,5" = décimale française.
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(cleaned)) cleaned = cleaned.replace(/\.(?=\d{3}\b)/g, '').replace(',', '.');
+  else cleaned = cleaned.replace(',', '.');
   const n = Number(cleaned);
   return Number.isFinite(n) ? n : null;
 }
 function labeledNumber(segment: string, labelRe: RegExp): number | null {
-  const m = segment.match(new RegExp(`(?:${labelRe.source})[^0-9]{0,24}([0-9][0-9\\s\\u00a0]*)`, 'i'));
+  const m = segment.match(new RegExp(`(?:${labelRe.source})[^0-9]{0,24}([0-9][0-9\\s\\u00a0.]*)`, 'i'));
   return m?.[1] !== undefined ? parseFrNumber(m[1]) : null;
 }
 function bigNumbers(segment: string): number[] {
-  return (segment.match(/\d[\d\s\u00a0]{3,}\d|\d{4,}/g) || [])
+  return (segment.match(/\d[\d\s\u00a0.]{3,}\d|\d{4,}/g) || [])
     .map(x => parseFrNumber(x)).filter((x): x is number => x !== null && x >= 1000);
 }
 
@@ -46,7 +49,7 @@ export function parseOfferAmounts(segment: string): OfferAmounts | null {
 }
 export function parseOfferComparison(text: string): { a: OfferAmounts; b: OfferAmounts } | null {
   if (!/compar|offre\s*[ab]/i.test(text)) return null;
-  const parts = text.split(/offre\s*b/i);
+  const parts = text.split(/offre\s*(?:b|2)\b/i);
   if (parts.length < 2) return null;
   const a = parseOfferAmounts(parts[0]);
   const b = parseOfferAmounts(parts[1]);
@@ -56,55 +59,76 @@ export function parseOfferComparison(text: string): { a: OfferAmounts; b: OfferA
 export function formatOfferComparison(c: { a: OfferAmounts; b: OfferAmounts }): string {
   const fmtLine = (label: string, o: OfferAmounts) =>
     `${label} : salaire ${fmt(o.salaire)} − transport ${fmt(o.transport)} − dépenses ${fmt(o.depenses)} = reste disponible ${fmt(o.reste)}`;
-  const winner = c.a.reste === c.b.reste ? 'À égalité sur le reste disponible' :
-    c.a.reste > c.b.reste ? `L’offre A laisse plus de reste disponible (${fmt(c.a.reste - c.b.reste)} de plus), malgré un salaire ${c.a.salaire >= c.b.salaire ? 'proche' : 'moins élevé'} : c’est le reste réel qui compte, pas le salaire affiché.` :
-    `L’offre B laisse plus de reste disponible (${fmt(c.b.reste - c.a.reste)} de plus).`;
-  return [
+  const winnerSide = c.a.reste === c.b.reste ? null : c.a.reste > c.b.reste ? 'A' : 'B';
+  const win = winnerSide === 'A' ? c.a : winnerSide === 'B' ? c.b : null;
+  const ecartPct = win && Math.min(c.a.reste, c.b.reste) > 0 ? Math.round(((Math.max(c.a.reste, c.b.reste) - Math.min(c.a.reste, c.b.reste)) / Math.min(c.a.reste, c.b.reste)) * 100) : null;
+  const lignes = [
     `Voici la comparaison, calculée avec tes chiffres :`,
     ``,
     `• ${fmtLine('Offre A', c.a)}`,
     `• ${fmtLine('Offre B', c.b)}`,
     ``,
-    winner,
-    ``,
-    `Je te propose ensuite d’épargner une partie du reste chaque mois et de prévoir une marge pour les imprévus. Tu veux que je simule un objectif d’épargne sur 6 mois avec le reste de l’offre choisie ?`,
-  ].join('\n');
+    win
+      ? `L’offre ${winnerSide} laisse plus de reste disponible${ecartPct !== null ? ` (+${ecartPct} %)` : ''} — c’est le reste réel qui compte, pas le salaire affiché.`
+      : `À égalité sur le reste disponible : départage-les sur le trajet, les avantages et le temps de parcours.`,
+  ];
+  if (win && win.reste > 0) {
+    const epargneCible = Math.round(win.reste * 0.3 / 1000) * 1000;
+    lignes.push(``, `Simulation avec l’offre ${winnerSide} : en épargnant 30 % du reste (${fmt(epargneCible)}/mois), tu mettrais de côté ${fmt(epargneCible * 6)} en 6 mois — sans compter les imprévus. Tu veux que je simule un autre montant ou un autre objectif ?`);
+  }
+  return lignes.join('\n');
 }
 
 // ---------- Trust & Safety : vérification d'offre ----------
 export function verifyOffer(text: string): string {
   const risques: string[] = [];
   const positifs: string[] = [];
-  if (/frais de dossier|frais de recrutement|payer pour|paiement.*avant|virement|transfert d.money|kit de formation|caution à verser|envoyer de l'argent/i.test(text)) {
-    risques.push('Demande d’argent (frais, kit, caution, virement) : **aucune entreprise sérieuse ne fait payer un candidat pour être recruté**. C’est le signal d’arnaque n°1 en Côte d’Ivoire.');
+  let scoreRisque = 0;
+  const add = (points: number, msg: string) => { scoreRisque += points; risques.push(msg); };
+  if (/frais de dossier|frais de recrutement|payer pour|paiement.*avant|virement|transfert d'argent|kit de formation|caution/i.test(text)) {
+    add(3, 'Demande d’argent (frais, kit, caution, virement) : **aucune entreprise sérieuse ne fait payer un candidat pour être recruté**. C’est le signal d’arnaque n°1 en Côte d’Ivoire.');
   }
-  if (/gmail\.|yahoo\.|hotmail\.|outlook\./i.test(text)) {
-    risques.push('Adresse email gratuite (Gmail/Yahoo…) au lieu du domaine de l’entreprise : vérifie que la même offre existe sur le site officiel de l’entreprise.');
+  if (/code.*mobile money|pin.*mobile|mot de passe.*(money|orange|wave|momo)|code otp/i.test(text)) {
+    add(3, 'On te demande un code ou un mot de passe Mobile Money : **jamais**. Aucun recruteur sérieux ne demande ces codes.');
+  }
+  if (/(gmail\.|yahoo\.|hotmail\.|outlook\.)/i.test(text)) {
+    add(2, 'Adresse email gratuite (Gmail/Yahoo…) au lieu du domaine de l’entreprise : vérifie que la même offre existe sur le site officiel de l’entreprise.');
+  }
+  if (/bit\.ly|tinyurl|wa\.me\/[a-z0-9]{6,}|lien court/i.test(text)) {
+    add(1, 'Lien raccourci dans le message : ouvre-le avec prudence et préfère toujours le site officiel de l’entreprise saisi toi-même.');
+  }
+  if (/copie.*(cni|carte d'identité|passeport)|photo.*(cni|passeport)|envoie.*ta pièce/i.test(text)) {
+    add(2, 'Demande de copie de pièce d’identité avant même un entretien : ne l’envoie pas par WhatsApp/email à un inconnu ; les recruteurs sérieux ne demandent ces documents qu’à l’étape administrative officielle.');
+  }
+  if (/WhatsApp uniquement|uniquement.*whatsapp|contact.*whatsapp.*seul/i.test(text)) {
+    add(1, 'Contact uniquement par WhatsApp, sans site officiel : difficile à vérifier. Cherche l’entreprise par toi-même (site, localité, registre).');
   }
   if (/réponds dans l'heure|reponds dans l'heure|places limitées|urgent.*vite|décide-toi vite/i.test(text)) {
-    risques.push('Pression artificielle (« urgent », « vite », « places limitées ») : les recruteurs sérieux laissent le temps de réfléchir.');
+    add(1, 'Pression artificielle (« urgent », « vite », « places limitées ») : les recruteurs sérieux laissent le temps de réfléchir.');
   }
   if (!/https?:\/\/|www\.|@[\w.-]+\.(ci|com|org|net)/i.test(text)) {
-    risques.push('Aucun site officiel ni email professionnel dans le message : impossible de vérifier l’entreprise. Demande ces coordonnées et vérifie-les toi-même.');
+    add(1, 'Aucun site officiel ni email professionnel dans le message : impossible de vérifier l’entreprise. Demande ces coordonnées et vérifie-les toi-même.');
   }
   const montants = bigNumbers(text);
   const maxMontant = montants.length ? Math.max(...montants) : 0;
   if (maxMontant >= 2000000) {
-    risques.push(`Salaire annoncé très élevé (${fmt(maxMontant)}) pour un poste présenté simplement : promesse disproportionnée = prudence maximale.`);
+    add(2, `Salaire annoncé très élevé (${fmt(maxMontant)}) : promesse disproportionnée = prudence maximale.`);
   }
-  if (/mobile money|orange money|wave|momo/i.test(text) && /code|pin|mot de passe|otp/i.test(text)) {
-    risques.push('On te demande un code ou un mot de passe Mobile Money : **jamais**. Aucun recruteur sérieux ne demande ces codes.');
+  if (/gagner.*par semaine|gain rapide|revenu facile/i.test(text)) {
+    add(2, 'Promesse de gain rapide/facile : schéma classique d’arnaque (pyramide, faux trading, faux recrutement).');
   }
   if (/site officiel|www\.|https?:\/\//i.test(text)) positifs.push('Un lien/site officiel est fourni : tu peux y retrouver l’offre.');
   if (/contrat|cdi|cdd|stage/i.test(text)) positifs.push('Le type de contrat est précisé.');
   if (/abidjan|bouaké|korhogo|san pedro|yamoussoukro|cocody|yopougon/i.test(text)) positifs.push('Le lieu de travail est indiqué.');
-  const verdict = risques.length >= 2
+  const niveau = scoreRisque >= 5 ? 'Élevé' : scoreRisque >= 2 ? 'Moyen' : 'Faible';
+  const verdict = niveau === 'Élevé'
     ? 'Verdict de prudence : plusieurs signaux de risque. Ne paie rien, ne partage aucun code, et vérifie l’offre directement sur le site officiel de l’entreprise avant toute démarche.'
-    : risques.length === 1
-    ? 'Verdict : un signal demande vérification (voir ci-dessus). Reste prudent et passe par le site officiel.'
+    : niveau === 'Moyen'
+    ? 'Verdict : des signaux demandent vérification (voir ci-dessus). Reste prudent et passe par le site officiel de l’entreprise.'
     : 'Verdict : aucun signal d’arnaque détecté dans ce texte. Reste vigilant (jamais de paiement, jamais de code Mobile Money) et postule via le site officiel.';
   return [
     `Vérification de l’offre, point par point :`,
+    `Niveau de risque estimé : **${niveau}**`,
     ...(risques.length ? risques.map(r => `⚠️ ${r}`) : [`✅ Aucun signal d’arnaque repéré dans le texte fourni.`]),
     ...positifs.map(r => `• ${r}`),
     ``,
@@ -123,13 +147,22 @@ export function learningAdvice(profile: Profile): string {
   else if (/market|communication|commercial|vente/.test(metier)) competences = ['réseaux sociaux et création de contenu', 'copywriting (écrire pour convaincre)', 'CRM et suivi client', 'argumentation orale'];
   else if (/enseign|professeur|instituteur/.test(metier)) competences = ['pédagogie et gestion de classe', 'méthodes d’évaluation', 'maîtrise de la matière enseignée'];
   else competences = ['une compétence technique reconnue dans ton secteur (certifiante si possible)', 'des bases solides en communication écrite et orale', 'les outils numériques du métier (bureautique/internet)', 'un projet concret à montrer (portfolio, stage, bénévolat)'];
-  const deja = (profile.skills || []).slice(0, 4);
-  return [
-    `Pour avancer vers « ${cible} », voici les compétences qui changent vraiment la donne :`,
-    ...competences.map((c, i) => `${i + 1}) ${c}`),
-    deja.length ? `\nTu as déjà : ${deja.join(', ')} — parfait, pars de là.` : `\nCommence par une seule compétence à la fois : un petit cours en ligne gratuit ou un exercice guidé chaque jour vaut mieux qu'un grand plan abandonné en une semaine.`,
-    `\nTu veux que je crée un objectif « Apprendre : ${competences[0]} » dans ton suivi ? Écris : ajoute objectif ${competences[0]}`,
-  ].join('\n');
+  // Écart réel : ce que l'utilisateur a déjà déclaré n'est plus « à acquérir ».
+  const dejaNorm = (profile.skills || []).map(s => stripAccents(s));
+  const isKnown = (c: string) => {
+    const cn = stripAccents(c);
+    return dejaNorm.some(s => s.length >= 4 && (cn.includes(s) || s.includes(cn.split(' ')[0])));
+  };
+  const aAcquerir = competences.filter(c => !isKnown(c));
+  const dejaAcquis = competences.filter(c => isKnown(c));
+  const lignes: string[] = [`Pour avancer vers « ${cible} », voici ton écart de compétences :`];
+  if (dejaAcquis.length) lignes.push(``, `Déjà acquis (valorise-les dans ton CV) :`, ...dejaAcquis.map(c => `• ${c}`));
+  lignes.push(``, `À acquérir en priorité :`, ...(aAcquerir.length ? aAcquerir.map((c, i) => `${i + 1}) ${c}`) : ['Rien de majeur repéré : approfondis et prouve ce que tu sais déjà par un projet concret.']));
+  if (aAcquerir.length) {
+    lignes.push(``, `Progression conseillée : semaines 1-2, les bases de « ${aAcquerir[0]} » par un cours guidé ; semaines 3-4, pratique quotidienne avec exercices corrigés ; semaines 5-6, un mini-projet concret à montrer.`);
+    lignes.push(`Tu veux que je crée un objectif « Apprendre : ${aAcquerir[0]} » dans ton suivi ? Écris : ajoute objectif ${aAcquerir[0]}`);
+  }
+  return lignes.join('\n');
 }
 
 // ---------- Career Documents : lettre de motivation ----------
@@ -137,6 +170,10 @@ export function coverLetter(profile: Profile, poste: string, entreprise: string)
   const nom = [profile.firstName, profile.lastName].filter(Boolean).join(' ') || 'Votre candidat(e)';
   const competences = (profile.skills || []).slice(0, 4).join(', ') || 'mes compétences et ma motivation';
   const ville = profile.city || '';
+  const exp = (profile.experiences || []).find(e => e.title || e.company);
+  const expLine = exp
+    ? `Lors de mon expérience comme ${exp.title || 'collaborateur'}${exp.company ? ` chez ${exp.company}` : ''}${exp.description ? `, j’ai notamment : ${exp.description.slice(0, 180)}` : '.'} `
+    : '';
   return [
     `${nom}${ville ? ` — ${ville}` : ''}`,
     `${profile.email || ''}${profile.phone ? ` · ${profile.phone}` : ''}`,
@@ -147,7 +184,7 @@ export function coverLetter(profile: Profile, poste: string, entreprise: string)
     ``,
     `Je me permets de vous adresser ma candidature pour le poste de ${poste} au sein de ${entreprise}. Votre entreprise m'attire parce que ${entreprise.toLowerCase().includes('wave') ? 'je partage votre mission de rendre les services financiers accessibles à tous' : 'ses activités correspondent à mon projet professionnel et aux compétences que je développe'}.`,
     ``,
-    `Mon profil : ${competences}. ${profile.about ? profile.about : 'Motivé(e), rigoureux(se) et désireux(se) d’apprendre, je saurai m’investir durablement dans ma mission.'}`,
+    `Mon profil : ${competences}. ${expLine}${profile.about ? profile.about : 'Motivé(e), rigoureux(se) et désireux(se) d’apprendre, je saurai m’investir durablement dans ma mission.'}`,
     ``,
     `Je serais ravi(e) de vous rencontrer pour vous expliquer comment je peux contribuer à vos objectifs. Je vous remercie pour l’attention portée à ma candidature et reste à votre disposition pour un entretien.`,
     ``,
@@ -160,14 +197,20 @@ export function coverLetter(profile: Profile, poste: string, entreprise: string)
 export function roadmapTitles(profile: Profile, lyceeData?: LyceeData): string[] {
   const cible = profile.targetRole || 'mon poste cible';
   const isLycee = Boolean(lyceeData?.classe);
+  const dansMois = (n: number) => {
+    const d = new Date();
+    d.setMonth(d.getMonth() + n);
+    return d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  };
+  const voeu = lyceeData?.voeux?.[0]?.titre;
   return [
     isLycee
-      ? `D’ici 3 mois : consolider mes notes (${lyceeData?.matiereFaible ? `surtout ${lyceeData.matiereFaible}` : 'matières clés'}) et finaliser mes vœux post-BAC`
-      : `D’ici 3 mois : cibler des offres/stages pour « ${cible} » et adapter mon CV`,
+      ? `D’ici ${dansMois(3)} (3 mois) : consolider mes notes${lyceeData?.matiereFaible ? ` (surtout ${lyceeData.matiereFaible})` : ''} et avancer sur mes vœux${voeu ? ` — première cible : ${voeu}` : ''}`
+      : `D’ici ${dansMois(3)} (3 mois) : cibler des offres/stages pour « ${cible} » et adapter mon CV`,
     (profile.skills || []).length
-      ? `D’ici 6 mois : renforcer ${profile.skills[0]} et ajouter une expérience concrète (stage, projet, bénévolat)`
-      : `D’ici 6 mois : acquérir une première compétence clé et la prouver par un projet`,
-    `D’ici 12 mois : ${isLycee ? `intégrer une formation post-BAC (licence, BTS, grande école) alignée avec mes penchants` : `décrocher le poste « ${cible} » ou un tremplin équivalent`}`,
+      ? `D’ici ${dansMois(6)} (6 mois) : renforcer ${profile.skills[0]} et ajouter une expérience concrète (stage, projet, bénévolat)`
+      : `D’ici ${dansMois(6)} (6 mois) : acquérir une première compétence clé et la prouver par un projet`,
+    `D’ici ${dansMois(12)} (12 mois) : ${isLycee ? `intégrer une formation post-BAC (licence, BTS, grande école) alignée avec mes penchants` : `décrocher le poste « ${cible} » ou un tremplin équivalent`}`,
   ];
 }
 
@@ -183,30 +226,36 @@ export function interviewFeedback(messages: Array<{ role: string; text: string }
   if (!Array.isArray(messages)) return null;
   const lastAgent = [...messages].reverse().find(m => m.role === 'agent');
   if (!lastAgent || !/Question d['’ ]entretien/i.test(lastAgent.text)) return null;
-  const lastUser = [...messages].reverse().find(m => m.role === 'user');
-  const answer = lastUser?.text || '';
+  const answer = [...messages].reverse().find(m => m.role === 'user')?.text || '';
   const asked = messages.filter(m => m.role === 'agent' && /Question d['’ ]entretien/i.test(m.text)).length;
-  const feedback = answer.trim().length >= 60
-    ? 'Bonne longueur de réponse — on retient l’essentiel. Pense à illustrer par un exemple concret (situation → action → résultat).'
-    : 'Réponse courte : étoffe-la avec un exemple concret de ton parcours (classe, projet, expérience), même petit.';
-  if (asked >= INTERVIEW_QUESTIONS.length) {
-    return `Fin de la simulation, bravo d’avoir joué le jeu.\n\n${feedback}\n\nMon conseil : prépare tes réponses par écrit sur ces 5 questions, puis entraîne-toi à voix haute. Tu veux que je t’aide à améliorer ton CV pour ce poste ?`;
+  const a = stripAccents(answer);
+  const points: string[] = [];
+  if (answer.trim().length >= 60) points.push('Bonne longueur de réponse — on retient l’essentiel.');
+  else points.push('Réponse un peu courte : étoffe-la avec un exemple concret (situation → action → résultat).');
+  if (/\d|%|par exemple|notamment/.test(a)) points.push('Bien : tu illustres par du concret — c’est exactement ce qu’un recruteur veut entendre.');
+  else points.push('Conseil STAR : donne un exemple précis (la Situation, ton Action, le Résultat obtenu).');
+  if (/\bje\b|\bj'ai\b|\bje suis\b/i.test(answer)) points.push('Personnalisation : tu parles de toi à la première personne, parfait.');
+  else points.push('Recentrage : parle de TOI (« j’ai fait… ») plutôt que de généralités.');
+  const next = INTERVIEW_QUESTIONS[asked];
+  if (!next) {
+    return `Fin de la simulation, bravo d’avoir joué le jeu.\n\n${points.join('\n')}\n\nMon conseil : prépare tes réponses par écrit sur ces 5 questions, puis entraîne-toi à voix haute. Tu veux que je t’aide à améliorer ton CV pour ce poste ?`;
   }
-  return `${feedback}\n\nQuestion d'entretien ${asked + 1}/${INTERVIEW_QUESTIONS.length} : ${INTERVIEW_QUESTIONS[asked]}`;
+  return `${points.join('\n')}\n\nQuestion d'entretien ${asked + 1}/${INTERVIEW_QUESTIONS.length} : ${next}`;
 }
-
 
 // ---------- Student Intelligence A : profil scolaire + bilan ----------
 export function parseStudentProfileText(text: string): { classe?: string; serie?: string } | null {
-  const classeMatch = text.match(/(seconde|première|premiere|terminale|6e|5e|4e|3e)/i);
-  const serieMatch = text.match(/série\s*([a-h])\b/i) || text.match(/(?:seconde|première|premiere|terminale)\s*[- ]?\s*([a-h])\b/i);
-  if (!motivationIntent(text) && !classeMatch && !serieMatch) return null;
+  const classeMatch = text.match(/(seconde|2nde|première|premiere|1ère|1ere|terminale|6e|5e|4e|3e)/i);
+  const serieMatch = text.match(/série\s*([a-h])\b/i) || text.match(/(?:seconde|2nde|première|premiere|1ère|1ere|terminale)\s*[- ]?\s*([a-h])\b/i);
+  const bacMatch = text.match(/bac\s*[- ]?\s*([a-h])\b/i);
+  if (!motivationIntent(text) && !classeMatch && !serieMatch && !bacMatch) return null;
   const out: { classe?: string; serie?: string } = {};
   if (classeMatch) {
     const c = classeMatch[1].toLowerCase();
-    out.classe = c === 'premiere' ? 'Première' : c.charAt(0).toUpperCase() + c.slice(1);
+    out.classe = (c === 'premiere' || c === '1ère' || c === '1ere') ? 'Première' : c === '2nde' ? 'Seconde' : c.charAt(0).toUpperCase() + c.slice(1);
   }
   if (serieMatch) out.serie = serieMatch[1].toUpperCase();
+  else if (bacMatch) { out.serie = bacMatch[1].toUpperCase(); if (!out.classe) out.classe = 'Terminale'; }
   return (out.classe || out.serie) ? out : null;
 }
 function motivationIntent(text: string) { return /(profil scolaire|crée|créer|enregistre|mets à jour)/i.test(text); }
@@ -271,12 +320,13 @@ export function revisionSchedule(data: LyceeData): string {
   }).sort((a, b) => b.priorite - a.priorite);
   const plan: string[][] = jours.map(() => []);
   // Liste de séances triées par priorité, réparties à tour de rôle lundi→samedi (dimanche = repos).
-  const seances: Array<{ nom: string; duree: number }> = [];
+  const TYPES_SEANCE = ['révision du cours', 'exercices types', 'annale corrigée', 'auto-évaluation'];
+  const seances: Array<{ nom: string; duree: number; type: string }> = [];
   for (const s of scored) {
-    for (let i = 0; i < s.sessions; i++) seances.push({ nom: s.nom, duree: s.moy !== null && s.moy < 10 ? 60 : 45 });
+    for (let i = 0; i < s.sessions; i++) seances.push({ nom: s.nom, duree: s.moy !== null && s.moy < 10 ? 60 : 45, type: TYPES_SEANCE[Math.min(i, TYPES_SEANCE.length - 1)] });
   }
   seances.sort((a, b) => b.duree - a.duree);
-  seances.forEach((s, i) => { plan[i % 6].push(`${s.nom} ${s.duree} min`); });
+  seances.forEach((s, i) => { plan[i % 6].push(`${s.nom} — ${s.type} (${s.duree} min)`); });
   const exam = /3e|BEPC/i.test(data.classe || '') ? 'BEPC' : 'BAC';
   return [
     `Voici un planning de révision réaliste pour le ${exam}, construit à partir de tes notes et coefficients :`,
@@ -300,20 +350,31 @@ const EXAM_BANK: Record<string, Array<{ q: string; attendus: string[] }>> = {
     { q: 'Qu’est-ce que la photosynthèse ? Donne les entrées et les produits.', attendus: ['dioxyde', 'oxygène', 'lumière', 'glucose'] },
     { q: 'Quelle est la différence entre respiration et photosynthèse ?', attendus: ['oxygène', 'dioxyde', 'énergie', 'glucose'] },
     { q: 'Cite deux organes du système digestif et leur rôle.', attendus: ['estomac', 'intestin', 'foie'] },
+    { q: 'Qu’est-ce qu’une chaîne alimentaire ? Donne un exemple avec trois maillons.', attendus: ['producteur', 'consommateur', 'décomposeur', 'plante', 'prédateur'] },
+    { q: 'Cite les deux grandes parties du système nerveux.', attendus: ['central', 'périphérique', 'cerveau', 'nerfs'] },
   ],
   'Français': [
     { q: 'Accorde : « Les élèves (être) attentifs. » Conjugue le verbe entre parenthèses.', attendus: ['sont'] },
     { q: 'Quelle est la nature du mot « rapidement » ? Et sa fonction ?', attendus: ['adverbe'] },
     { q: 'Donne un synonyme de « courageux ».', attendus: ['brave', 'vaillant', 'intrépide'] },
+    { q: 'Quelle est la fonction de « au marché » dans : « Aya achète des mangues au marché » ?', attendus: ['complément circonstanciel', 'lieu', 'cc'] },
+    { q: 'Conjugue « aller » au futur simple à la 1re personne du singulier.', attendus: ['irai'] },
   ],
   'Physique-Chimie': [
     { q: 'Un véhicule parcourt 100 km en 2 h. Calcule sa vitesse moyenne.', attendus: ['50'] },
     { q: 'Quelle est la formule chimique de l’eau ? Que contient une molécule d’eau ?', attendus: ['h2o', 'hydrogène', 'oxygène'] },
     { q: 'Quelle est l’unité de la force ? Et celle de la tension ?', attendus: ['newton', 'volt'] },
+    { q: 'Un objet de masse 2 kg est soumis à la gravité (g ≈ 10 N/kg). Calcule son poids.', attendus: ['20'] },
+    { q: 'Quelle réaction produit du dioxyde de carbone et de l’eau quand on brûle du butane ? Nomme-la.', attendus: ['combustion'] },
   ],
   'Histoire-Géographie': [
     { q: 'Quelle est la capitale politique de la Côte d’Ivoire, et quelle est sa capitale économique ?', attendus: ['yamoussoukro', 'abidjan'] },
     { q: 'Donne deux causes de la Première Guerre mondiale.', attendus: ['alliance', 'empire', 'nationalis', 'colon'] },
+  ],
+  'Anglais': [
+    { q: 'Translate into English: « Je vais à l’école chaque jour. »', attendus: ['school', 'every day', 'go'] },
+    { q: 'What is the past tense of “go”?', attendus: ['went'] },
+    { q: 'Give a synonym of “happy”.', attendus: ['glad', 'joyful', 'cheerful'] },
   ],
   'default': [
     { q: 'Calcule 15 % de 240.', attendus: ['36'] },
@@ -403,12 +464,13 @@ export function universityTransition(profile: Profile, data: LyceeData): string 
 // ---------- Orchestrateur : exécute le skill adapté à la demande ----------
 export function executeAgentSkill(text: string, ctx: SkillContext): SkillResult | null {
   const q = text;
+  const qn = stripAccents(q.toLowerCase());
   // Comparaison d'offres (calcul déterministe)
   const comp = parseOfferComparison(q);
   if (comp) return { kind: 'text', text: formatOfferComparison(comp) };
 
   // Vérification d'offre suspecte
-  if (/v[ée]rifie|arnaque|offre suspecte|est-ce une arnaque/i.test(q) && q.length > 25) {
+  if (/verifie|arnaque|offre suspecte|est-ce une arnaque/i.test(qn) && q.length > 25) {
     return { kind: 'text', text: verifyOffer(q) };
   }
 
@@ -427,12 +489,12 @@ export function executeAgentSkill(text: string, ctx: SkillContext): SkillResult 
   }
 
   // Student Intelligence A : bilan scolaire (notes, difficultés, signaux prudents)
-  if (/(bilan scolaire|analyse mes notes|mes résultats|ou j'en suis|où j'en suis)/i.test(q)) {
+  if (/(bilan scolaire|analyse mes notes|mes resultats|ou j'en suis)/i.test(qn)) {
     return { kind: 'text', text: studentReport(ctx.lyceeData ?? ({ classe: '', serie: '', ville: '', matiereForte: '', matiereFaible: '', matieres: [], jalonsFaits: [], voeux: [], psycho: { interets: [], valeurs: [], style: '', environnement: '' } } as LyceeData)) };
   }
 
   // Student Intelligence C : planning de révision BAC/BEPC
-  if (/plan de révision|programme de révision|organise mes révisions|prépare.*(bac|bepc)/i.test(q)) {
+  if (/plan de revision|programme de revision|organise mes revisions|prepare.*(bac|bepc)/i.test(qn)) {
     return { kind: 'text', text: revisionSchedule(ctx.lyceeData ?? ({} as LyceeData)) };
   }
 
@@ -442,12 +504,12 @@ export function executeAgentSkill(text: string, ctx: SkillContext): SkillResult 
   }
 
   // Student Intelligence D : méthodes d'étude / motivation (borné, non clinique)
-  if (/comment (bien )?réviser|méthode.*(travail|révision)|je n'arrive pas à retenir|je remets à demain|procrastine|pas concent|plus motiv|démotiv|je n'aime plus/i.test(q)) {
+  if (/comment (bien )?reviser|methode.*(travail|revision)|je n'arrive pas a retenir|je remets a demain|procrastine|pas concent|plus motiv|demotiv|je n'aime plus/i.test(qn)) {
     return { kind: 'text', text: studyAdvice(ctx.lyceeData, q) };
   }
 
   // Student Intelligence E : transition universitaire
-  if (/inscription.*université|prépare.*université|transition.*universitaire|entrer à l'université|après le bac.*inscription/i.test(q)) {
+  if (/inscription.*universite|prepare.*universite|transition.*universitaire|entrer a l'universite|apres le bac.*inscription/i.test(qn)) {
     return { kind: 'text', text: universityTransition(ctx.profile, ctx.lyceeData ?? ({} as LyceeData)) };
   }
 
@@ -485,7 +547,7 @@ export function executeAgentSkill(text: string, ctx: SkillContext): SkillResult 
   }
 
   // Lettre de motivation générée
-  if (/lettre de motivation|r[ée]dige.*lettre|[ée]crire.*lettre|genere.*lettre/i.test(q)) {
+  if (/lettre de motivation|redige.*lettre|ecrire.*lettre|genere.*lettre/i.test(qn)) {
     const m = q.match(/(?:pour|poste de)\s+(.+?)(?:\s+chez\s+|\s+à\s+|\s+au\s+)(.+)$/i);
     const poste = (m?.[1]?.trim().replace(/\s+/g, ' ')) || ctx.profile.targetRole || 'le poste visé';
     const entreprise = (m?.[2]?.trim().replace(/[.?]+$/, '')) || 'votre entreprise';
@@ -501,7 +563,7 @@ export function executeAgentSkill(text: string, ctx: SkillContext): SkillResult 
   }
 
   // Compétences à acquérir / lacunes
-  if (/comp[ée]tences? [àa] acqu[ée]rir|lacunes?|me former|apprendre pour|quels cours|recommand.*cours|recommand.*formation/i.test(q)) {
+  if (/competences? a acquerir|lacunes?|me former|apprendre pour|quels cours|recommand.*(cours|formation)/i.test(qn)) {
     return { kind: 'text', text: learningAdvice(ctx.profile) };
   }
 
