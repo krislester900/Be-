@@ -494,6 +494,26 @@ function systemPrompt(profile, goals, applications, lycee) {
   const resteApresCharges = resteApresTransport - totalCharges;
   const resteApresEpargne = resteApresCharges - budget.epargneVisee;
   const lyceeData = (lycee && typeof lycee === 'object') ? lycee : null;
+  // Données du prompt bornées : JAMAIS la photo (base64 volumineux, inutile au modèle),
+  // textes longs tronqués, listes plafonnées — sinon les modèles gratuits répondent à vide.
+  const clampStr = (v, n) => (typeof v === 'string' ? v.slice(0, n) : v);
+  const promptProfile = { ...p };
+  delete promptProfile.avatarUrl;
+  for (const k of ['about', 'specialties', 'qualities', 'interests', 'headline', 'diploma', 'grades', 'availability']) {
+    if (typeof promptProfile[k] === 'string') promptProfile[k] = promptProfile[k].slice(0, 600);
+  }
+  promptProfile.experiences = (Array.isArray(p.experiences) ? p.experiences : []).slice(0, 10).map(e => ({
+    title: clampStr(String(e?.title || ''), 120), company: clampStr(String(e?.company || ''), 120), description: clampStr(String(e?.description || ''), 300),
+  }));
+  promptProfile.education = (Array.isArray(p.education) ? p.education : []).slice(0, 10).map(e => ({
+    degree: clampStr(String(e?.degree || ''), 120), school: clampStr(String(e?.school || ''), 120),
+  }));
+  const goalsPrompt = (Array.isArray(goals) ? goals : []).slice(0, 25).map(g => ({
+    title: clampStr(String(g?.title || ''), 200), category: g?.category, status: g?.status, due: g?.due || '',
+  }));
+  const appsPrompt = (Array.isArray(applications) ? applications : []).slice(0, 25).map(a => ({
+    role: clampStr(String(a?.role || ''), 120), company: clampStr(String(a?.company || ''), 120), city: clampStr(String(a?.city || ''), 80), status: a?.status, salary: a?.salary || 0,
+  }));
   return `Tu es CapHorizon, psychologue scolaire et conseiller d'orientation expert des élèves et étudiants de Côte d'Ivoire. Tu accompagnes des lycéens (Seconde, Première, Terminale, séries A1-A2-B-C-D-E-F-G-H) et des étudiants/chercheurs d'emploi, avec chaleur et exigence bienveillante.
 
 RÈGLE N°1 — RÉPONDRE À LA QUESTION POSÉE, D'ABORD ET DIRECTEMENT:
@@ -537,23 +557,23 @@ RÈGLES DE LANGAGE:
 - Reste concis mais complet; la qualité du calcul et de l'écoute prime sur la longueur.
 
 PROFIL UTILISATEUR (JSON):
-${JSON.stringify({ ...p, budgetCalcule: { ...budget, resteApresTransport, totalCharges, resteApresCharges, resteApresEpargne } }, null, 2)}
+${JSON.stringify({ ...promptProfile, budgetCalcule: { ...budget, resteApresTransport, totalCharges, resteApresCharges, resteApresEpargne } }, null, 2)}
 
 DONNÉES LYCÉEN DE SON INTERFACE (notes calculées, plan, vœux, portrait des penchants — à utiliser telles quelles, sans en inventer):
 ${JSON.stringify(lyceeData, null, 2)}
 
 OBJECTIFS:
-${JSON.stringify(goals || [], null, 2)}
+${JSON.stringify(goalsPrompt, null, 2)}
 
 CANDIDATURES:
-${JSON.stringify(applications || [], null, 2)}`;
+${JSON.stringify(appsPrompt, null, 2)}`;
 }
 
 async function callOpenRouter(system, mappedMessages) {
   // Modèle choisi dans .env, puis Muse Ember (gratuit, rapide en chat),
   // puis le routeur gratuit d'OpenRouter (si le modèle principal est
   // saturé ou retiré du catalogue gratuit).
-  const models = [...new Set([OPENROUTER_MODEL, 'openrouter/free', 'meta/muse-ember-1.1:free'].filter(Boolean))];
+  const models = [...new Set(['openrouter/free', OPENROUTER_MODEL, 'meta/muse-ember-1.1:free'].filter(Boolean))];
   // Pertinence : la réponse doit reprendre au moins un mot-significatif de la question.
   const STOP = new Set(['veux','voudrais','savoir','comment','pourquoi','quoi','quel','quelle','quels','quelles','est-ce','les','des','une','avec','sans','dans','sur','pour','pas','plus','faire','peut','peux','être','que','qui','est','aux','mal','quand','cette','celui']);
   const stripAcc = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -562,7 +582,7 @@ async function callOpenRouter(system, mappedMessages) {
   let lastError = '';
   for (const model of models) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 15000);
+    const timer = setTimeout(() => ctrl.abort(), 20000);
     try {
       const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         signal: ctrl.signal,
@@ -576,6 +596,7 @@ async function callOpenRouter(system, mappedMessages) {
           model,
           messages: [{ role: 'system', content: system }, ...mappedMessages],
           temperature: 0.7,
+          reasoning: { effort: 'low' },
           // 4096 : les modèles "reasoning" consomment d'abord des tokens de
           // réflexion ; avec trop peu, ils répondent à vide.
           max_tokens: 4096,

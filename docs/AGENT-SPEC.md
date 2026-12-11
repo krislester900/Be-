@@ -150,6 +150,12 @@ professionnelle (budget, compétences, évolution 3/6/12 mois). L’agent princi
 coordonne ; les domaines (Education / Career / Personal Development) partagent
 mémoire, sécurité et historique — sans modèle séparé par domaine.
 
+### Fiabilité (audit approfondi)
+- **Prompt borné** : la photo de profil (base64) n’est jamais envoyée au modèle, les textes longs sont tronqués et les listes objectifs/candidatures plafonnées — les modèles gratuits ne reçoivent que le contexte utile, ce qui évite les réponses vides par saturation.
+- **Chaîne de modèles** : routeur gratuit d’abord (choisit un modèle disponible), puis modèle configuré, puis Muse Ember ; effort de réflexion bas pour éviter les réponses vides des modèles raisonnants ; rejet des réponses génériques/hors-sujet.
+- **Mémoire de conversation** : l’historique du chat est conservé sur l’appareil (reprise après changement de page), avec bouton d’effacement dédié.
+- **Délais alignés** : timeout par tentative modèle côté serveur, timeout global côté chat — jamais d’attente bloquée sans réponse, repli local structuré en dernier recours.
+
 ## 8. Tests qualité couverts
 - Comparaison A/B en FCFA avec les montants de référence (135 000 vs 120 000).
 - Détection d’offre suspecte (frais + email gratuit + salaire disproportionné).

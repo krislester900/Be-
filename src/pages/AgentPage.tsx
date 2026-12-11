@@ -12,6 +12,18 @@ import {
 
 type Msg = { id: string; role: 'user' | 'agent'; text: string };
 
+const CHAT_KEY = 'caphorizon_chat_v1';
+function loadChatSaved(): Msg[] | null {
+  try {
+    const raw = localStorage.getItem(CHAT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    const msgs = parsed.filter((m: any) => m && (m.role === 'user' || m.role === 'agent') && typeof m.text === 'string').slice(-80);
+    return msgs.length ? msgs : null;
+  } catch { return null; }
+}
+
 function fmtFCFA(n: number) { return `${Math.round(n).toLocaleString('fr-FR')} FCFA`; }
 
 /** Mise en forme propre des réponses : titres, gras, listes — aucun symbole de code visible. */
@@ -311,9 +323,16 @@ function buildReply(input: string, profile: Profile, goals: Goal[], applications
 export default function AgentPage({ profile, goals, applications, onAddGoal }: { profile: Profile; goals: Goal[]; applications: Application[]; onAddGoal: (g: Goal) => void }) {
   const { user } = useAuth();
   const isAdmin = Boolean(user?.isAdmin);
-  const [messages, setMessages] = useState<Msg[]>([
-    { id: 'm1', role: 'agent', text: `Salut ${profile.firstName ? `${profile.firstName} ` : ''}👋 Comment ça va ? T'es prêt à te lancer ? Dis-moi ce qui te préoccupe, je suis là pour t'aider.` }
-  ]);
+  const welcomeMsg = (): Msg => ({ id: 'm1', role: 'agent', text: `Salut ${profile.firstName ? `${profile.firstName} ` : ''}👋 Comment ça va ? T'es prêt à te lancer ? Dis-moi ce qui te préoccupe, je suis là pour t'aider.` });
+  const [messages, setMessages] = useState<Msg[]>(() => loadChatSaved() ?? [welcomeMsg()]);
+  useEffect(() => {
+    try { localStorage.setItem(CHAT_KEY, JSON.stringify(messages.slice(-80))); } catch {}
+  }, [messages]);
+  function clearChat() {
+    if (!window.confirm('Effacer toute la conversation avec l’agent ? Tes autres données (profil, notes, plan) ne sont pas touchées.')) return;
+    try { localStorage.removeItem(CHAT_KEY); } catch {}
+    setMessages([welcomeMsg()]);
+  }
   // Données live : le contexte se rafraîchit dès que notes/plan/profil changent
   // (autre onglet, retour sur la page, mise à jour dans l'Espace Lycéen...).
   const [lyceeVersion, setLyceeVersion] = useState(0);
@@ -396,7 +415,7 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
 
     setLoading(true);
     const ctrl = new AbortController();
-    const fetchTimer = setTimeout(() => ctrl.abort(), 60000);
+    const fetchTimer = setTimeout(() => ctrl.abort(), 75000);
     try {
       const r = await fetch('/api/chat', {
         method: 'POST',
@@ -483,6 +502,9 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
               <div style={{ fontSize: 12, color: '#434657', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Orientation · Notes · Plan après BAC · Budget · Questions générales</div>
             </div>
             <span className="nb-tag" style={{ background: '#CFF7EC', marginLeft: 'auto', whiteSpace: 'nowrap' }}>En ligne</span>
+            <button type="button" className="icon-btn" style={{ width: 36, height: 36, boxShadow: 'none', flexShrink: 0 }} aria-label="Effacer la conversation" title="Effacer la conversation" onClick={clearChat}>
+              <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">delete_sweep</span>
+            </button>
           </div>
 
           <div ref={scrollRef} style={{ padding: 16, flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 12, background: '#FAF9F5' }}>
