@@ -11,7 +11,7 @@ const nav = [
   { to: '/cv', icon: 'description', label: 'Mon CV', section: 'Mon espace' },
   { to: '/suivi', icon: 'track_changes', label: 'Mon suivi', section: 'Mon espace' },
   { to: '/connexion', icon: 'account_circle', label: 'Mon compte', section: 'Mon espace' },
-  { to: '/emploi', icon: 'work', label: 'Emploi & Budget', section: 'Trouver ma voie' },
+  { to: '/emploi', icon: 'work', label: 'Jobs Matches CI', section: 'Trouver ma voie' },
   { to: '/orientation', icon: 'explore', label: 'Orientation & Écoles', section: 'Trouver ma voie' },
   { to: '/agent', icon: 'smart_toy', label: 'Agent IA', section: 'Trouver ma voie' },
   { to: '/feedback', icon: 'rate_review', label: 'Feedback', section: 'Trouver ma voie' },
@@ -19,7 +19,7 @@ const nav = [
 
 const mobileTabs = [
   { to: '/', icon: 'dashboard', label: 'Accueil' },
-  { to: '/emploi', icon: 'work', label: 'Emploi' },
+  { to: '/emploi', icon: 'work', label: 'Jobs' },
   { to: '/orientation', icon: 'explore', label: 'Orienter' },
   { to: '/agent', icon: 'smart_toy', label: 'Agent' },
   { to: '/profil', icon: 'person', label: 'Profil' },
@@ -29,7 +29,7 @@ function titleFor(path: string) {
   if (path === '/') return 'Tableau de bord';
   if (path.startsWith('/profil')) return 'Mon profil';
   if (path.startsWith('/cv')) return 'Constructeur de CV';
-  if (path.startsWith('/emploi')) return 'Emploi, Carte & Budget';
+  if (path.startsWith('/emploi')) return 'Jobs Matches — Côte d’Ivoire';
   if (path.startsWith('/orientation')) return 'Orientation & Écoles';
   if (path.startsWith('/agent')) return 'Agent IA — Conseiller';
   if (path.startsWith('/suivi')) return 'Mon suivi';

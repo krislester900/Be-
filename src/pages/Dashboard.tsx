@@ -37,7 +37,7 @@ export default function Dashboard({ state }: { state: AppState }) {
           <div className="nb-card-sm" style={{padding:16, minWidth:240, background:'#fff'}}>
             <div style={{fontSize:12, fontWeight:700, color:'#434657', fontFamily:'"Source Code Pro",monospace', textTransform:'uppercase'}}>Objectif principal</div>
             <div style={{fontWeight:800, fontSize:18, marginTop:8, fontFamily:'"Wix Madefor Display",sans-serif'}}>{profile.targetRole || 'Définir un objectif'}</div>
-            <div style={{fontSize:13, color:'#434657', marginTop:6}}><span className="material-symbols-outlined" style={{fontSize:14, verticalAlign:'-2px'}}>location_on</span> {profile.city || 'Ville à préciser'} · {profile.targetSalary ? `${profile.targetSalary} €/mois visé` : 'Salaire à préciser'}</div>
+            <div style={{fontSize:13, color:'#434657', marginTop:6}}><span className="material-symbols-outlined" style={{fontSize:14, verticalAlign:'-2px'}}>location_on</span> {profile.city || 'Ville à préciser'} · {profile.targetSalary ? `${profile.targetSalary.toLocaleString('fr-FR')} FCFA/mois visé` : 'Salaire à préciser'}</div>
           </div>
         </div>
       </section>
@@ -56,13 +56,13 @@ export default function Dashboard({ state }: { state: AppState }) {
         </div>
         <div className="nb-card stat-card" style={{background:'#FFFDF0'}}>
           <div className="stat-label">Salaire visé</div>
-          <div className="stat-value">{profile.targetSalary ? `${profile.targetSalary} €` : '—'}</div>
+          <div className="stat-value">{profile.targetSalary ? `${profile.targetSalary.toLocaleString('fr-FR')} FCFA` : '—'}</div>
           <div className="stat-note">{profile.targetSalary ? `net / mois · ${profile.workMode}` : 'à définir dans ton profil'}</div>
         </div>
         <div className="nb-card stat-card" style={{background: (profile.targetSalary ? (budgetOk ? '#F2FFF8' : '#FFF6F6') : '#fff')}}>
           <div className="stat-label">Reste après charges</div>
-          <div className="stat-value" style={{color: !profile.targetSalary ? '#111' : (budgetOk ? '#116B54' : '#BA1A1A')}}>{profile.targetSalary ? `${budgetReste} €` : '—'}</div>
-          <div className="stat-note">{profile.targetSalary ? (budgetOk ? `Épargne possible (objectif ${profile.savingsGoal} €)` : `Sous l’objectif d’épargne (${profile.savingsGoal} €)`) : 'Renseigne ton salaire et tes charges'}</div>
+          <div className="stat-value" style={{color: !profile.targetSalary ? '#111' : (budgetOk ? '#116B54' : '#BA1A1A')}}>{profile.targetSalary ? `${budgetReste.toLocaleString('fr-FR')} FCFA` : '—'}</div>
+          <div className="stat-note">{profile.targetSalary ? (budgetOk ? `Épargne possible (objectif ${profile.savingsGoal.toLocaleString('fr-FR')} FCFA)` : `Sous l’objectif d’épargne (${profile.savingsGoal.toLocaleString('fr-FR')} FCFA)`) : 'Renseigne ton salaire et tes charges'}</div>
         </div>
       </div>
 

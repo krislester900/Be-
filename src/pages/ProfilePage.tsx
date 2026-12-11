@@ -90,7 +90,7 @@ export default function ProfilePage({ profile, onChange }: { profile: Profile; o
           <p style={{margin:'0 0 16px', color:'#434657', fontSize:14}}>Ce que tu cherches maintenant (emploi, alternance, stage...).</p>
           <div className="field-row">
             <div className="field"><label className="nb-label">Métier / poste recherché</label><input className="nb-input" value={form.targetRole} onChange={e=>set('targetRole', e.target.value)} placeholder="Ex. Développeur web junior" /></div>
-            <div className="field"><label className="nb-label">Salaire net visé (€/mois)</label><input className="nb-input" type="number" min={0} value={form.targetSalary} onChange={e=>set('targetSalary', Number(e.target.value))} /></div>
+            <div className="field"><label className="nb-label">Salaire net visé (FCFA/mois)</label><input className="nb-input" type="number" min={0} value={form.targetSalary} onChange={e=>set('targetSalary', Number(e.target.value))} /></div>
           </div>
           <div className="field-row">
             <div className="field">
@@ -151,19 +151,19 @@ export default function ProfilePage({ profile, onChange }: { profile: Profile; o
           <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:20, fontWeight:700}}>Budget (pour le conseiller salaire réel)</h3>
           <p style={{margin:'0 0 16px', color:'#434657', fontSize:14}}>Optionnel mais utile : l’agent calcule ton reste à vivre et ton épargne possible. Données privées, stockées sur ton appareil.</p>
           <div className="field-row">
-            <div className="field"><label className="nb-label">Transport / mois (€)</label><input className="nb-input" type="number" min={0} value={form.transportMonthly} onChange={e=>set('transportMonthly', Number(e.target.value))} /></div>
-            <div className="field"><label className="nb-label">Logement / mois (€)</label><input className="nb-input" type="number" min={0} value={form.housingMonthly} onChange={e=>set('housingMonthly', Number(e.target.value))} /><div className="helper">0 si tu es hébergé en famille.</div></div>
+            <div className="field"><label className="nb-label">Transport / mois (FCFA)</label><input className="nb-input" type="number" min={0} value={form.transportMonthly} onChange={e=>set('transportMonthly', Number(e.target.value))} /></div>
+            <div className="field"><label className="nb-label">Logement / mois (FCFA)</label><input className="nb-input" type="number" min={0} value={form.housingMonthly} onChange={e=>set('housingMonthly', Number(e.target.value))} /><div className="helper">0 si tu es hébergé en famille.</div></div>
           </div>
           <div className="field-row">
-            <div className="field"><label className="nb-label">Nourriture / mois (€)</label><input className="nb-input" type="number" min={0} value={form.foodMonthly} onChange={e=>set('foodMonthly', Number(e.target.value))} /></div>
-            <div className="field"><label className="nb-label">Autres charges / mois (€)</label><input className="nb-input" type="number" min={0} value={form.otherMonthly} onChange={e=>set('otherMonthly', Number(e.target.value))} /></div>
+            <div className="field"><label className="nb-label">Nourriture / mois (FCFA)</label><input className="nb-input" type="number" min={0} value={form.foodMonthly} onChange={e=>set('foodMonthly', Number(e.target.value))} /></div>
+            <div className="field"><label className="nb-label">Autres charges / mois (FCFA)</label><input className="nb-input" type="number" min={0} value={form.otherMonthly} onChange={e=>set('otherMonthly', Number(e.target.value))} /></div>
           </div>
           <div className="field-row">
             <div className="field"><label className="nb-label">Personnes à charge</label><input className="nb-input" type="number" min={0} value={form.dependents} onChange={e=>set('dependents', Number(e.target.value))} /></div>
-            <div className="field"><label className="nb-label">Objectif d’épargne / mois (€)</label><input className="nb-input" type="number" min={0} value={form.savingsGoal} onChange={e=>set('savingsGoal', Number(e.target.value))} /></div>
+            <div className="field"><label className="nb-label">Objectif d’épargne / mois (FCFA)</label><input className="nb-input" type="number" min={0} value={form.savingsGoal} onChange={e=>set('savingsGoal', Number(e.target.value))} /></div>
           </div>
           <div className="nb-card-sm" style={{padding:14, background:'#FAF9F5', boxShadow:'none'}}>
-            <span style={{fontWeight:700}}>Aperçu :</span> avec un salaire de <strong>{form.targetSalary} €</strong>, reste après transport <strong>{form.targetSalary - form.transportMonthly} €</strong>, reste après charges <strong>{form.targetSalary - form.transportMonthly - form.housingMonthly - form.foodMonthly - form.otherMonthly} €</strong>.
+            <span style={{fontWeight:700}}>Aperçu :</span> avec un salaire de <strong>{form.targetSalary.toLocaleString('fr-FR')} FCFA</strong>, reste après transport <strong>{(form.targetSalary - form.transportMonthly).toLocaleString('fr-FR')} FCFA</strong>, reste après charges <strong>{(form.targetSalary - form.transportMonthly - form.housingMonthly - form.foodMonthly - form.otherMonthly).toLocaleString('fr-FR')} FCFA</strong>.
           </div>
         </section>
 

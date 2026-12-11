@@ -101,7 +101,7 @@ async function overpass(query: string): Promise<any[]> {
 }
 
 export async function fetchNearbyPlaces(center: GeoPoint, radiusM: number, kinds: Array<'entreprise'|'ecole'|'universite'>): Promise<Place[]> {
-  const around = `around:${Math.max(200, Math.min(radiusM, 10000))},${center.lat},${center.lng}`;
+  const around = `around:${Math.max(200, Math.min(radiusM, 20000))},${center.lat},${center.lng}`;
   const blocks: string[] = [];
   if (kinds.includes('entreprise')) {
     blocks.push(`nwr["office"]["name"](${around});`);
@@ -153,6 +153,6 @@ export function mapsSearchUrl(name: string, city?: string) {
 }
 
 export function jobsSearchUrl(role: string, city: string) {
-  const q = [role, city].filter(Boolean).join(' ');
+  const q = [role, city, 'Côte d’Ivoire'].filter(Boolean).join(' ');
   return `https://www.google.com/search?q=${encodeURIComponent(q + ' offre emploi')}`;
 }

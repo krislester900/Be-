@@ -4,7 +4,7 @@ import { uid } from '../lib/storage';
 
 type Msg = { id: string; role: 'user' | 'agent'; text: string };
 
-function fmtEuro(n: number) { return `${Math.round(n)} €`; }
+function fmtFCFA(n: number) { return `${Math.round(n).toLocaleString('fr-FR')} FCFA`; }
 
 function buildReply(input: string, profile: Profile, goals: Goal[], applications: Application[]): string {
   const q = input.toLowerCase();
@@ -20,15 +20,15 @@ function buildReply(input: string, profile: Profile, goals: Goal[], applications
     const viable = afterSavings >= 0;
     return [
       `Voici ton estimation (avec les infos de ton profil) :`,
-      `• Salaire visé : ${fmtEuro(salary)}/mois`,
-      `• Transport : -${fmtEuro(transport)} → reste ${fmtEuro(afterTransport)}`,
-      `• Charges (logement/nourriture/autres) : -${fmtEuro(charges)} → reste après charges ${fmtEuro(afterCharges)}`,
-      `• Objectif épargne : -${fmtEuro(profile.savingsGoal||0)} → reste pour vivre ${fmtEuro(afterSavings)}`,
+      `• Salaire visé : ${fmtFCFA(salary)}/mois`,
+      `• Transport : -${fmtFCFA(transport)} → reste ${fmtFCFA(afterTransport)}`,
+      `• Charges (logement/nourriture/autres) : -${fmtFCFA(charges)} → reste après charges ${fmtFCFA(afterCharges)}`,
+      `• Objectif épargne : -${fmtFCFA(profile.savingsGoal||0)} → reste pour vivre ${fmtFCFA(afterSavings)}`,
       '',
       viable
-        ? `✅ C’est tenable : tu peux épargner ${fmtEuro(profile.savingsGoal||0)}/mois.`
-        : `⚠️ C’est juste : il manque ${fmtEuro(Math.abs(afterSavings))}/mois pour tenir ton objectif.`,
-      !viable ? `Pistes concrètes : viser ${fmtEuro(salary + Math.abs(afterSavings))} net, réduire le transport (poste plus proche/télétravail), ou revoir l’objectif d’épargne.` : `Piste : si tu veux augmenter ta marge, vise un salaire au-dessus de ${fmtEuro(salary + 100)} ou réduis le transport.`,
+        ? `✅ C’est tenable : tu peux épargner ${fmtFCFA(profile.savingsGoal||0)}/mois.`
+        : `⚠️ C’est juste : il manque ${fmtFCFA(Math.abs(afterSavings))}/mois pour tenir ton objectif.`,
+      !viable ? `Pistes concrètes : viser ${fmtFCFA(salary + Math.abs(afterSavings))} net, réduire le transport (poste plus proche/télétravail), ou revoir l’objectif d’épargne.` : `Piste : si tu veux augmenter ta marge, vise un salaire au-dessus de ${fmtFCFA(salary + 100)} ou réduis le transport.`,
       '',
       `Tu veux que j’ajoute un objectif “Budget” dans ton suivi ? (écris : "ajoute objectif budget")`
     ].join('\n');
@@ -73,7 +73,7 @@ function buildReply(input: string, profile: Profile, goals: Goal[], applications
   }
 
   if (q.match(/ajoute objectif budget/)) {
-    return `__ADD_GOAL__::Mettre en place mon budget (transport + charges + épargne) autour d’un salaire de ${fmtEuro(salary)}::budget`;
+    return `__ADD_GOAL__::Mettre en place mon budget (transport + charges + épargne) autour d’un salaire de ${fmtFCFA(salary)}::budget`;
   }
   if (q.match(/ajoute objectif/)) {
     return `__ADD_GOAL__::${input.replace(/ajoute objectif/i,'').trim() || 'Nouvel objectif'}::emploi`;
@@ -180,7 +180,7 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
   const context = useMemo(() => ([
     { k: 'Objectif', v: profile.targetRole || '—' },
     { k: 'Ville', v: profile.city || '—' },
-    { k: 'Salaire visé', v: profile.targetSalary ? `${profile.targetSalary} €/mois` : '—' },
+    { k: 'Salaire visé', v: profile.targetSalary ? `${profile.targetSalary.toLocaleString('fr-FR')} FCFA/mois` : '—' },
     { k: 'Compétences', v: profile.skills.slice(0,4).join(', ') || '—' },
   ]), [profile]);
 

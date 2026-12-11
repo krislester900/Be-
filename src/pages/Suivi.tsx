@@ -135,7 +135,7 @@ export default function Suivi({ goals, applications, onGoalsChange, onApplicatio
                 </div>
                 <div className="field-row" style={{marginBottom:8}}>
                   <div className="field" style={{marginBottom:0}}><label className="nb-label">Ville</label><input className="nb-input" value={a.city} onChange={e=>updateApp(a.id,{city:e.target.value})} /></div>
-                  <div className="field" style={{marginBottom:0}}><label className="nb-label">Salaire (€/mois)</label><input className="nb-input" type="number" value={a.salary} onChange={e=>updateApp(a.id,{salary:Number(e.target.value)})} /></div>
+                  <div className="field" style={{marginBottom:0}}><label className="nb-label">Salaire (FCFA/mois)</label><input className="nb-input" type="number" value={a.salary} onChange={e=>updateApp(a.id,{salary:Number(e.target.value)})} /></div>
                 </div>
                 <div className="field-row" style={{marginBottom:8}}>
                   <div className="field" style={{marginBottom:0}}>

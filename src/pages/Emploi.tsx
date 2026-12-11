@@ -1,18 +1,48 @@
 import { useEffect, useMemo, useState } from 'react';
+import { NavLink } from 'react-router-dom';
 import MapView, { type MapMarker } from '../components/MapView';
 import type { Profile, Application } from '../lib/types';
 import { uid } from '../lib/storage';
-import { fetchNearbyPlaces, geocodeCity, reverseGeocode, placePopup, mapsSearchUrl, jobsSearchUrl, type Place, type GeoPoint } from '../lib/geo';
+import { fetchNearbyPlaces, geocodeCity, reverseGeocode, placePopup, jobsSearchUrl, type Place, type GeoPoint } from '../lib/geo';
 import { api } from '../lib/api';
+import {
+  CI_DEFAULT_CENTER, CI_QUICK_PLACES, CI_CONTRACTS, CI_WORK_MODES, CI_SECTORS,
+  DEFAULT_JOB_PREFS, computeMatch, profileCompleteness, formatFCFA,
+  ciJobSearchLinks, googleMapsUrl, whatsappShareUrl, type JobMatchPrefs, type MatchBreakdown,
+} from '../lib/ci';
 
-const DEFAULT_CENTER: GeoPoint = { lat: 48.8566, lng: 2.3522, label: 'Paris' }; // fallback only if no city & no geoloc
+const PREFS_KEY = 'caphorizon_jobs_prefs_v1';
+const SAVED_KEY = 'caphorizon_jobs_saved_v1';
+const ALERTS_KEY = 'caphorizon_jobs_alerts_v1';
+
+type SavedPlace = { id: string; name: string; city?: string; category: string };
+type JobAlert = { id: string; keyword: string; city: string; contract: string; freq: string; createdAt: string };
+
+function loadJSON<T>(key: string, fallback: T): T {
+  try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; }
+}
+function saveJSON(key: string, value: unknown) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+}
+function ciGeocodeQuery(city: string) {
+  const c = city.trim();
+  return /côte d’ivoire|cote d’ivoire|ivoire/i.test(c) ? c : `${c}, Côte d’Ivoire`;
+}
+function matchBadgeBg(score: number) {
+  if (score >= 70) return '#2ED4B5';
+  if (score >= 45) return '#FFD600';
+  return '#FFFFFF';
+}
+function workModeLabel(v: string) {
+  return v === 'hybride' ? 'Hybride' : v === 'teletravail' ? 'Télétravail' : 'Sur site';
+}
 
 export default function Emploi({ profile, applications, onApplicationsChange }: { profile: Profile; applications: Application[]; onApplicationsChange: (a: Application[]) => void }) {
-  const [center, setCenter] = useState<GeoPoint>(DEFAULT_CENTER);
-  const [centerLabel, setCenterLabel] = useState('');
+  const [center, setCenter] = useState<GeoPoint>(CI_DEFAULT_CENTER);
+  const [centerLabel, setCenterLabel] = useState('Abidjan, Côte d’Ivoire');
   const [queryRole, setQueryRole] = useState(profile.targetRole || '');
-  const [cityInput, setCityInput] = useState(profile.city || '');
-  const [radiusKm, setRadiusKm] = useState(5);
+  const [cityInput, setCityInput] = useState(profile.city?.trim() || 'Abidjan');
+  const [radiusKm, setRadiusKm] = useState(10);
   const [showCompanies, setShowCompanies] = useState(true);
   const [showSchools, setShowSchools] = useState(false);
   const [showUnis, setShowUnis] = useState(false);
@@ -23,7 +53,20 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
   const [locStatus, setLocStatus] = useState('');
   const [sources, setSources] = useState<any>(null);
 
-  // budget calc (no mock values)
+  // Préférences "Jobs Matches" (contrat, mode, secteur, ville souhaitée)
+  const [prefs, setPrefs] = useState<JobMatchPrefs>(() => loadJSON(PREFS_KEY, DEFAULT_JOB_PREFS));
+  useEffect(() => { saveJSON(PREFS_KEY, prefs); }, [prefs]);
+
+  // Entreprises sauvegardées + alertes de recherche (sur cet appareil / compte via l'état navigateur)
+  const [saved, setSaved] = useState<SavedPlace[]>(() => loadJSON(SAVED_KEY, []));
+  useEffect(() => { saveJSON(SAVED_KEY, saved); }, [saved]);
+  const [alerts, setAlerts] = useState<JobAlert[]>(() => loadJSON(ALERTS_KEY, []));
+  useEffect(() => { saveJSON(ALERTS_KEY, alerts); }, [alerts]);
+  const [alertKeyword, setAlertKeyword] = useState(profile.targetRole || '');
+  const [alertCity, setAlertCity] = useState(profile.city || 'Abidjan');
+  const [alertFreq, setAlertFreq] = useState('Chaque semaine');
+
+  // budget calc en FCFA (aucune valeur fictive)
   const [salary, setSalary] = useState(profile.targetSalary || 0);
   const [transport, setTransport] = useState(profile.transportMonthly || 0);
   const [housing, setHousing] = useState(profile.housingMonthly || 0);
@@ -31,18 +74,28 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
   const [other, setOther] = useState(profile.otherMonthly || 0);
   const [savings, setSavings] = useState(profile.savingsGoal || 0);
 
-  // center on profile city at first load
+  // Centrer sur la ville du profil (Côte d'Ivoire), sinon Abidjan.
   useEffect(() => {
     let cancelled = false;
     async function init() {
-      if (profile.city && profile.city.trim()) {
-        const g = await geocodeCity(profile.city);
-        if (!cancelled && g) { setCenter(g); setCenterLabel(g.label || profile.city); }
+      const city = profile.city?.trim() || 'Abidjan';
+      const g = await geocodeCity(ciGeocodeQuery(city));
+      if (!cancelled && g) {
+        setCenter(g);
+        setCenterLabel(g.label || `${city}, Côte d’Ivoire`);
+        refreshSources(g.lat, g.lng);
       }
     }
     init();
     return () => { cancelled = true; };
   }, []); // once
+
+  async function refreshSources(lat: number, lng: number) {
+    try {
+      const r = await api.sources({ lat, lng, country: 'CI' });
+      setSources(r);
+    } catch { /* sources non bloquantes */ }
+  }
 
   async function locateMe() {
     if (!navigator.geolocation) { setError("La géolocalisation n'est pas disponible sur cet appareil."); return; }
@@ -53,33 +106,26 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
       setCenter(p);
       const name = await reverseGeocode(p.lat, p.lng);
       setCenterLabel(name ? `Ma position (${name})` : 'Ma position');
-      if (name && !cityInput) setCityInput(name);
+      if (name) setCityInput(name);
       setLocStatus('');
       refreshSources(p.lat, p.lng);
     }, (err) => {
       setLocStatus('');
-      setError(err.code === 1 ? "Localisation refusée. Autorise la position ou saisis ta ville." : "Impossible d'obtenir ta position. Saisis ta ville.");
+      setError(err.code === 1 ? "Localisation refusée. Autorise la position ou saisis ta ville ivoirienne." : "Impossible d'obtenir ta position. Saisis ta ville.");
     }, { enableHighAccuracy: true, timeout: 10000 });
   }
 
-  async function searchCity() {
-    const q = cityInput.trim();
+  async function searchCity(raw?: string) {
+    const q = (raw ?? cityInput).trim();
     if (!q) return;
+    setCityInput(q);
     setLoading(true); setError('');
     try {
-      const g = await geocodeCity(q);
-      if (!g) { setError("Ville introuvable. Essaie avec un nom plus précis (ex. \"Lyon, France\")."); }
-      else { setCenter(g); setCenterLabel(g.label || q); refreshSources(g.lat, g.lng); }
+      const g = await geocodeCity(ciGeocodeQuery(q));
+      if (!g) { setError("Ville introuvable. Essaie une ville de Côte d’Ivoire (ex. Cocody, Yopougon, Bouaké)."); }
+      else { setCenter(g); setCenterLabel(g.label || `${q}, Côte d’Ivoire`); refreshSources(g.lat, g.lng); }
     } catch { setError("Erreur lors de la recherche de la ville."); }
     finally { setLoading(false); }
-  }
-
-  async function refreshSources(lat: number, lng: number) {
-    try {
-      const r = await api.sources({ lat, lng });
-      setSources(r);
-      if (r?.location?.city && !cityInput) setCityInput(r.location.city);
-    } catch { /* sources non bloquantes */ }
   }
 
   async function loadPlaces() {
@@ -96,24 +142,20 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
       ]);
       setPlaces(res);
       setSelectedId(null);
-      if (res.length === 0) setError("Aucun lieu trouvé dans cette zone. Essaie un rayon plus large ou un autre endroit.");
-    } catch (e: any) {
-      setError("Impossible de charger les lieux (source OpenStreetMap). Vérifie ta connexion et réessaie.");
+      if (res.length === 0) setError("Aucune entreprise trouvée dans ce rayon. Élargis le rayon (ex. 10–15 km) ou change de ville (Abidjan, Bouaké, San Pedro…).");
+    } catch {
+      setError("Impossible de charger les entreprises (source OpenStreetMap). Vérifie ta connexion et réessaie.");
     } finally { setLoading(false); }
   }
 
-  const filtered = useMemo(() => {
-    const q = queryRole.toLowerCase().trim();
-    // "role" filter: for companies we just keep all (role is used for job search links), not to hide.
-    // but if user typed something, prefer names/categories matching.
-    if (!q) return places;
-    return places.filter(p => {
-      const hay = `${p.name} ${p.category} ${p.city||''}`.toLowerCase();
-      return hay.includes(q) || p.kind !== 'entreprise'; // keep schools/unis visible
-    });
-  }, [places, queryRole]);
+  // Classement "matches" : on ne masque rien, on classe par correspondance décroissante.
+  const scored = useMemo(() => {
+    return places
+      .map(p => ({ place: p, match: computeMatch(p, profile, prefs, queryRole) }))
+      .sort((a, b) => (b.match.total - a.match.total) || ((a.place.distanceKm ?? 999) - (b.place.distanceKm ?? 999)));
+  }, [places, profile, prefs, queryRole]);
 
-  const markers: MapMarker[] = filtered.map(p => ({
+  const markers: MapMarker[] = scored.map(({ place: p }) => ({
     id: p.id,
     lng: p.lng, lat: p.lat,
     color: p.kind === 'entreprise' ? '#0047FF' : (p.kind === 'universite' ? '#7C3AED' : '#2ED4B5'),
@@ -121,46 +163,141 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
     popup: placePopup(p),
   }));
 
-  const selected = filtered.find(p => p.id === selectedId) || null;
-  useEffect(() => { if (selectedId && !filtered.some(p => p.id === selectedId)) setSelectedId(null); }, [filtered, selectedId]);
+  const selectedEntry = scored.find(s => s.place.id === selectedId) || null;
+  const selected: Place | null = selectedEntry?.place || null;
+  const selectedMatch: MatchBreakdown | null = selectedEntry?.match || null;
+  useEffect(() => { if (selectedId && !scored.some(s => s.place.id === selectedId)) setSelectedId(null); }, [scored, selectedId]);
 
   const afterTransport = salary - transport;
   const charges = housing + food + other;
   const afterCharges = afterTransport - charges;
   const afterSavings = afterCharges - savings;
-  const viable = afterCharges >= savings;
+  const viable = afterSavings >= 0 && salary > 0;
+
+  const completeness = useMemo(() => profileCompleteness(profile), [profile]);
+  const searchCityForLinks = cityInput || profile.city || 'Abidjan';
+  const offerLinks = useMemo(() => ciJobSearchLinks(queryRole || profile.targetRole || '', searchCityForLinks, prefs), [queryRole, profile.targetRole, searchCityForLinks, prefs]);
 
   function addToSuivi(place: Place) {
-    const role = queryRole.trim() || `Candidature - ${place.name}`;
+    const role = queryRole.trim() || profile.targetRole || `Candidature - ${place.name}`;
     if (applications.some(a => a.company === place.name && a.role === role)) return;
-    onApplicationsChange([{ id: uid('app'), role, company: place.name, city: place.city || cityInput || centerLabel, salary: salary || 0, status: 'à postuler', date: new Date().toISOString().slice(0,10), note: `Trouvée sur la carte (${place.category})` }, ...applications]);
+    onApplicationsChange([{ id: uid('app'), role, company: place.name, city: place.city || cityInput || centerLabel, salary: salary || 0, status: 'à postuler', date: new Date().toISOString().slice(0,10), note: `Match CapHorizon CI (${place.category})` }, ...applications]);
   }
+
+  function toggleSaved(place: Place) {
+    setSaved(prev => prev.some(s => s.id === place.id)
+      ? prev.filter(s => s.id !== place.id)
+      : [{ id: place.id, name: place.name, city: place.city, category: place.category }, ...prev]);
+  }
+  const isSaved = (id: string) => saved.some(s => s.id === id);
+
+  function createAlert(e: React.FormEvent) {
+    e.preventDefault();
+    const kw = alertKeyword.trim() || profile.targetRole || 'Emploi';
+    setAlerts(prev => [{ id: uid('alert'), keyword: kw, city: alertCity.trim() || 'Abidjan', contract: prefs.contract, freq: alertFreq, createdAt: new Date().toISOString().slice(0,10) }, ...prev]);
+  }
+
+  const prefsSummary: string[] = [
+    queryRole || profile.targetRole ? `Poste : ${queryRole || profile.targetRole}` : 'Poste : à préciser',
+    `Zone : ${searchCityForLinks}`,
+    prefs.contract !== 'Tous' ? `Contrat : ${prefs.contract}` : 'Contrat : tous',
+    prefs.workMode !== 'Tous' ? `Mode : ${workModeLabel(prefs.workMode)}` : `Mode : ${workModeLabel(profile.workMode)} (profil)`,
+    (CI_SECTORS.find(s => s.id === prefs.sectorId)?.label) || 'Secteur : tous',
+    profile.targetSalary ? `Salaire visé : ${formatFCFA(profile.targetSalary)}/mois` : 'Salaire visé : à préciser',
+  ];
 
   return (
     <div className="page-grid">
       <div className="section-head">
         <div>
-          <h2 className="section-title">Emploi & budget réel</h2>
-          <p className="section-sub">Trouve des entreprises réelles autour de toi sur la carte, vérifie le salaire réel, et prépare tes candidatures.</p>
+          <div style={{display:'flex', gap:8, flexWrap:'wrap', marginBottom:8}}>
+            <span className="nb-tag" style={{background:'#FFD600'}}>Côte d’Ivoire uniquement</span>
+            <span className="nb-tag" style={{background:'#fff'}}>FCFA</span>
+            <span className="nb-tag" style={{background:'#CFF7EC'}}>Matching profil + préférences</span>
+          </div>
+          <h2 className="section-title">Jobs Matches — Côte d’Ivoire</h2>
+          <p className="section-sub">Moins de bruit, plus de pertinence : on croise ton profil, tes préférences (contrat, secteur, ville, mode de travail, salaire) et les entreprises réelles autour de toi — puis on te montre les meilleurs matches, avec l’explication du score.</p>
         </div>
       </div>
+
+      {/* Résumé des préférences + complétude du profil (comme WTTJ, adapté CI) */}
+      <section className="nb-card" style={{padding:20, background:'#FFFBE6'}}>
+        <div style={{display:'flex', justifyContent:'space-between', gap:16, flexWrap:'wrap', alignItems:'flex-start'}}>
+          <div style={{flex:'1 1 280px'}}>
+            <h3 style={{margin:'0 0 8px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Tes critères de match</h3>
+            <div style={{display:'flex', flexWrap:'wrap', gap:8}}>
+              {prefsSummary.map(s => <span key={s} className="nb-chip" style={{background:'#fff'}}>{s}</span>)}
+            </div>
+          </div>
+          <div style={{flex:'1 1 220px', minWidth:220}}>
+            <div style={{display:'flex', justifyContent:'space-between', fontSize:13, fontWeight:700, marginBottom:6}}>
+              <span>Profil {completeness.score}% complet</span><span>{completeness.score}%</span>
+            </div>
+            <div className="progress-track"><div className="progress-fill" style={{width: `${completeness.score}%`}} /></div>
+            <p style={{fontSize:13, color:'#434657', margin:'8px 0 0', lineHeight:'19px'}}>
+              {completeness.missing.length === 0
+                ? 'Profil complet : tes matches sont classés au plus juste.'
+                : `Meilleurs matches si tu précises : ${completeness.missing.join(', ')}.`}
+            </p>
+            <NavLink to="/profil" className="nb-btn primary" style={{marginTop:10}}><span className="material-symbols-outlined" style={{fontSize:18}}>person</span>Compléter mon profil</NavLink>
+          </div>
+        </div>
+      </section>
+
+      {/* Préférences fines */}
+      <section className="nb-card" style={{padding:20}}>
+        <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Affiner mes préférences</h3>
+        <p style={{margin:'0 0 16px', color:'#434657', fontSize:14}}>Ces choix servent à classer les entreprises et à construire tes recherches d’offres réelles en Côte d’Ivoire. Modifie-les à tout moment : les matches se recalculent.</p>
+        <div className="filter-grid" style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:10}}>
+          <div>
+            <label className="nb-label">Type de contrat souhaité</label>
+            <select className="nb-input" value={prefs.contract} onChange={e=>setPrefs(p=>({...p, contract: e.target.value as JobMatchPrefs['contract']}))}>
+              {CI_CONTRACTS.map(c => <option key={c} value={c}>{c === 'Tous' ? 'Tous les contrats' : c}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="nb-label">Mode de travail</label>
+            <select className="nb-input" value={prefs.workMode} onChange={e=>setPrefs(p=>({...p, workMode: e.target.value as JobMatchPrefs['workMode']}))}>
+              {CI_WORK_MODES.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="nb-label">Secteur qui t’intéresse</label>
+            <select className="nb-input" value={prefs.sectorId} onChange={e=>setPrefs(p=>({...p, sectorId: e.target.value}))}>
+              <option value="">Tous les secteurs</option>
+              {CI_SECTORS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="nb-label">Ville / commune souhaitée</label>
+            <input className="nb-input" value={prefs.cityWish} onChange={e=>setPrefs(p=>({...p, cityWish: e.target.value}))} placeholder="Ex. Cocody, Yopougon, Bouaké…" />
+            <div className="helper">Laisse vide pour utiliser la ville de ton profil.</div>
+          </div>
+        </div>
+      </section>
 
       <div className="two-col">
         <section className="nb-card" style={{padding:0, overflow:'hidden'}}>
           <div style={{padding:'14px 16px', borderBottom:'2px solid #111', display:'flex', gap:10, flexWrap:'wrap', alignItems:'center', justifyContent:'space-between', background:'#fff'}}>
             <div>
-              <div style={{fontWeight:800, fontFamily:'"Wix Madefor Display",sans-serif'}}>Carte — entreprises & écoles autour de toi</div>
-              <div style={{fontSize:12, color:'#434657'}}>Données réelles OpenStreetMap · carte OpenFreeMap (MapLibre GL JS, gratuit)</div>
+              <div style={{fontWeight:800, fontFamily:'"Wix Madefor Display",sans-serif'}}>Entreprises réelles autour de toi</div>
+              <div style={{fontSize:12, color:'#434657'}}>Données publiques OpenStreetMap · carte OpenFreeMap · Abidjan et villes de Côte d’Ivoire</div>
             </div>
             <div style={{display:'flex', gap:8, alignItems:'center'}}>
               <label style={{fontSize:12, fontWeight:700}}>Rayon {radiusKm} km</label>
-              <input type="range" min={1} max={20} value={radiusKm} onChange={e=>setRadiusKm(Number(e.target.value))} />
+              <input type="range" min={2} max={15} value={radiusKm} onChange={e=>setRadiusKm(Number(e.target.value))} />
             </div>
+          </div>
+
+          <div style={{padding:'12px 16px', borderBottom:'2px solid #111', background:'#FAF9F5', display:'flex', gap:8, flexWrap:'wrap'}}>
+            {CI_QUICK_PLACES.map(place => (
+              <button key={place} type="button" className="nb-chip" style={{cursor:'pointer'}} onClick={()=>searchCity(place.replace(/\s*\(.*\)/, ''))}>{place}</button>
+            ))}
           </div>
 
           <MapView
             center={[center.lng, center.lat]}
-            zoom={radiusKm <= 2 ? 14 : radiusKm <= 5 ? 12.5 : 11.5}
+            zoom={radiusKm <= 3 ? 13.5 : radiusKm <= 7 ? 12 : 11}
             markers={markers}
             selectedId={selectedId}
             onSelect={(id) => setSelectedId(id)}
@@ -172,22 +309,22 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
             <div className="filter-grid" style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:10, marginBottom:10}}>
               <div>
                 <label className="nb-label">Métier / poste recherché</label>
-                <input className="nb-input" value={queryRole} onChange={e=>setQueryRole(e.target.value)} placeholder="Ex. développeur web, comptable..." />
+                <input className="nb-input" value={queryRole} onChange={e=>setQueryRole(e.target.value)} placeholder="Ex. comptable, développeur web, commercial…" />
               </div>
               <div>
-                <label className="nb-label">Ville / zone</label>
+                <label className="nb-label">Ville / commune</label>
                 <div style={{display:'flex', gap:8}}>
-                  <input className="nb-input" value={cityInput} onChange={e=>setCityInput(e.target.value)} placeholder="Ex. Abidjan, Lyon..." onKeyDown={e=>{ if(e.key==='Enter'){ e.preventDefault(); searchCity(); } }} />
-                  <button type="button" className="nb-btn" style={{padding:'10px 12px'}} onClick={searchCity} title="Centrer sur la ville">OK</button>
+                  <input className="nb-input" value={cityInput} onChange={e=>setCityInput(e.target.value)} placeholder="Ex. Cocody, Bouaké, San Pedro…" onKeyDown={e=>{ if(e.key==='Enter'){ e.preventDefault(); searchCity(); } }} />
+                  <button type="button" className="nb-btn" style={{padding:'10px 12px'}} onClick={()=>searchCity()}>OK</button>
                 </div>
               </div>
             </div>
 
             <div style={{display:'flex', gap:8, flexWrap:'wrap', alignItems:'center', marginBottom:12}}>
               <button type="button" className="nb-btn mint" onClick={locateMe}><span className="material-symbols-outlined" style={{fontSize:18}}>my_location</span>Autour de moi</button>
-              <button type="button" className="nb-btn primary" onClick={loadPlaces} disabled={loading}><span className="material-symbols-outlined" style={{fontSize:18}}>search</span>{loading ? 'Chargement...' : 'Afficher sur la carte'}</button>
-              <a className="nb-btn" href={jobsSearchUrl(queryRole, cityInput || centerLabel || profile.city)} target="_blank" rel="noreferrer">
-                <span className="material-symbols-outlined" style={{fontSize:18}}>work</span>Rechercher des offres
+              <button type="button" className="nb-btn primary" onClick={loadPlaces} disabled={loading}><span className="material-symbols-outlined" style={{fontSize:18}}>bolt</span>{loading ? 'Recherche des matches…' : 'Afficher mes matches'}</button>
+              <a className="nb-btn" href={jobsSearchUrl(queryRole || profile.targetRole, searchCityForLinks)} target="_blank" rel="noreferrer">
+                <span className="material-symbols-outlined" style={{fontSize:18}}>work</span>Offres en Côte d’Ivoire
               </a>
             </div>
 
@@ -199,26 +336,34 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
 
             {locStatus && <p style={{fontSize:13, color:'#434657', margin:'0 0 8px'}}>{locStatus}</p>}
             {error && <p style={{fontSize:13, color:'#BA1A1A', margin:'0 0 8px'}}>{error}</p>}
-            {centerLabel && <p style={{fontSize:12, color:'#434657', margin:'0 0 10px'}}>Zone : <strong>{centerLabel}</strong> · {filtered.length} lieu(x) affiché(s)</p>}
+            {centerLabel && <p style={{fontSize:12, color:'#434657', margin:'0 0 10px'}}>Zone : <strong>{centerLabel}</strong> · {scored.length} entreprise(s), classées par match</p>}
 
-            <div style={{display:'flex', flexDirection:'column', gap:10, maxHeight: 320, overflow:'auto', paddingRight:4}}>
-              {filtered.map(p => (
-                <button key={p.id} onClick={()=>setSelectedId(p.id)} className="nb-card-sm" style={{padding:14, textAlign:'left', boxShadow: selectedId===p.id ? '4px 4px 0 #111' : 'none', background: selectedId===p.id ? '#FFFBE6' : '#fff', cursor:'pointer'}}>
+            <div style={{display:'flex', flexDirection:'column', gap:10, maxHeight: 460, overflow:'auto', paddingRight:4}}>
+              {scored.map(({ place: p, match }) => (
+                <button key={p.id} onClick={()=>setSelectedId(p.id)} className="nb-card-sm" style={{padding:14, textAlign:'left', boxShadow: selectedId===p.id ? '4px 4px 0 #111' : 'none', background: selectedId===p.id ? '#FFFBE6' : '#fff', cursor:'pointer', width:'100%'}}>
                   <div style={{display:'flex', justifyContent:'space-between', gap:8, alignItems:'flex-start'}}>
-                    <div>
-                      <div style={{fontWeight:800, fontSize:14}}>{p.name}</div>
+                    <div style={{minWidth:0}}>
+                      <div style={{fontWeight:800, fontSize:15}}>{p.name} {isSaved(p.id) && <span style={{color:'#0047FF'}}>★</span>}</div>
                       <div style={{fontSize:12, color:'#434657', marginTop:2}}>{p.category}{p.city ? ` · ${p.city}` : ''}{typeof p.distanceKm === 'number' ? ` · ${p.distanceKm} km` : ''}</div>
                     </div>
-                    <span className="nb-tag" style={{background: p.kind==='entreprise' ? '#DDE1FF' : p.kind==='universite' ? '#F2E8FF' : '#CFF7EC'}}>{p.kind}</span>
+                    <span className="nb-tag" style={{background: matchBadgeBg(match.total), whiteSpace:'nowrap'}}>{match.total}% match</span>
                   </div>
+                  <div className="progress-track" style={{marginTop:10, height:10}}><div className="progress-fill" style={{width: `${match.total}%`, background: matchBadgeBg(match.total)}} /></div>
+                  <div style={{display:'flex', gap:6, flexWrap:'wrap', marginTop:8}}>
+                    <span className="nb-tag" style={{background: p.kind==='entreprise' ? '#DDE1FF' : p.kind==='universite' ? '#F2E8FF' : '#CFF7EC'}}>{p.kind}</span>
+                    {match.sectorLabel && <span className="nb-tag" style={{background:'#fff'}}>{match.sectorLabel}</span>}
+                  </div>
+                  <ul style={{margin:'8px 0 0', paddingLeft:18, fontSize:12, color:'#333', lineHeight:'18px'}}>
+                    {match.reasons.slice(0,2).map((r,i) => <li key={i}>{r}</li>)}
+                  </ul>
                   {p.address && <div style={{fontSize:12, color:'#434657', marginTop:6}}>{p.address}</div>}
                 </button>
               ))}
-              {filtered.length === 0 && !loading && (
+              {scored.length === 0 && !loading && (
                 <div className="nb-card-sm" style={{padding:18, boxShadow:'none', background:'#fff'}}>
-                  <div style={{fontWeight:800, marginBottom:6}}>Aucun lieu affiché pour l’instant</div>
+                  <div style={{fontWeight:800, marginBottom:6}}>Lance ton premier matching</div>
                   <p style={{margin:0, fontSize:14, color:'#434657', lineHeight:'21px'}}>
-                    1) Choisis ta ville ou clique sur <strong>Autour de moi</strong>. 2) Sélectionne ce que tu cherches (entreprises, écoles, universités). 3) Clique sur <strong>Afficher sur la carte</strong> pour charger les lieux réels autour de toi.
+                    1) Choisis ta ville (boutons ci-dessus ou « Autour de moi »). 2) Indique ton poste cible et tes préférences. 3) Clique sur <strong>« Afficher mes matches »</strong> : les entreprises réelles (OpenStreetMap) autour de toi seront classées selon ton profil, avec l’explication du score.
                   </p>
                 </div>
               )}
@@ -227,79 +372,176 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
         </section>
 
         <div className="page-grid" style={{gap:16}}>
+          {/* Fiche entreprise / lieu sélectionné */}
           <section className="nb-card" style={{padding:20}}>
-            <div style={{display:'flex', justifyContent:'space-between', gap:10, alignItems:'flex-start', marginBottom:12}}>
-              <div>
-                <div className="nb-tag" style={{background:'#FFD600', marginBottom:8}}>Lieu sélectionné</div>
-                <h3 style={{margin:0, fontFamily:'"Wix Madefor Display",sans-serif', fontSize:20, fontWeight:700}}>{selected ? selected.name : 'Aucun lieu sélectionné'}</h3>
-                <p style={{margin:'4px 0 0', color:'#434657', fontSize:14}}>
-                  {selected ? `${selected.category}${selected.city ? ` · ${selected.city}` : ''}${typeof selected.distanceKm==='number' ? ` · ${selected.distanceKm} km` : ''}` : 'Clique sur un point de la carte ou sur un élément de la liste.'}
-                </p>
-              </div>
-            </div>
-            {selected && (
-              <div style={{display:'flex', flexDirection:'column', gap:8, marginBottom:12, fontSize:14}}>
-                {selected.address && <div><strong>Adresse :</strong> {selected.address}</div>}
-                {selected.phone && <div><strong>Téléphone :</strong> {selected.phone}</div>}
-                {selected.website && <div><strong>Site :</strong> <a href={selected.website} target="_blank" rel="noreferrer" style={{textDecoration:'underline'}}>{selected.website}</a></div>}
-              </div>
-            )}
-            <div style={{display:'flex', gap:8, flexWrap:'wrap'}}>
-              {selected && <a className="nb-btn primary" href={jobsSearchUrl(queryRole || profile.targetRole, selected.city || cityInput || profile.city)} target="_blank" rel="noreferrer"><span className="material-symbols-outlined" style={{fontSize:18}}>work</span>Voir les offres (ce secteur)</a>}
-              {selected && <a className="nb-btn" href={mapsSearchUrl(selected.name, selected.city || cityInput)} target="_blank" rel="noreferrer"><span className="material-symbols-outlined" style={{fontSize:18}}>map</span>Voir sur la carte</a>}
-              {selected && <button className="nb-btn" onClick={()=>addToSuivi(selected)}><span className="material-symbols-outlined" style={{fontSize:18}}>add</span>Ajouter au suivi</button>}
-            </div>
-            <p style={{fontSize:12, color:'#434657', marginTop:10, marginBottom:0}}>
-              Les lieux (entreprises/écoles/universités) viennent d’OpenStreetMap en temps réel autour de ta position. Les sources d’offres ci-dessous s’adaptent automatiquement à ton pays/zone.
+            <div className="nb-tag" style={{background:'#FFD600', marginBottom:8}}>Fiche entreprise</div>
+            <h3 style={{margin:0, fontFamily:'"Wix Madefor Display",sans-serif', fontSize:20, fontWeight:700}}>{selected ? selected.name : 'Aucune entreprise sélectionnée'}</h3>
+            <p style={{margin:'4px 0 0', color:'#434657', fontSize:14}}>
+              {selected ? `${selected.category}${selected.city ? ` · ${selected.city}` : ''}${typeof selected.distanceKm==='number' ? ` · à ${selected.distanceKm} km` : ''}` : 'Clique sur une entreprise de la liste ou sur un point de la carte pour voir sa fiche.'}
             </p>
-            {sources?.sources && (
-              <div className="nb-card-sm" style={{padding:12, marginTop:12, boxShadow:'none', background:'#FAF9F5'}}>
-                <div style={{fontWeight:800, fontSize:13, marginBottom:8}}>
-                  Sources suggérées pour ta zone {sources.location?.countryCode && sources.location.countryCode !== 'GLOBAL' ? `(${sources.location.countryCode})` : '(globales)'}
-                </div>
-                <div style={{display:'flex', flexDirection:'column', gap:6}}>
-                  {(sources.sources.jobs || []).slice(0,3).map((s:any) => (
-                    <a key={s.url} href={s.url} target="_blank" rel="noreferrer" style={{fontSize:13, textDecoration:'underline', color:'#0047FF'}}>{s.name} — offres d’emploi</a>
+            {selected && selectedMatch && (
+              <>
+                <div className="nb-card-sm" style={{padding:14, marginTop:14, boxShadow:'none', background:'#FAF9F5'}}>
+                  <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:8}}>
+                    <strong style={{fontSize:14}}>Pourquoi ce match ?</strong>
+                    <span className="nb-tag" style={{background: matchBadgeBg(selectedMatch.total)}}>{selectedMatch.total}%</span>
+                  </div>
+                  {[
+                    ['Poste & secteur', selectedMatch.role, 40],
+                    ['Proximité', selectedMatch.proximity, 25],
+                    ['Zone souhaitée', selectedMatch.zone, 15],
+                    ['Joignable (site/tél.)', selectedMatch.contact, 10],
+                    ['Type de lieu', selectedMatch.kind, 10],
+                  ].map(([label, val, max]) => (
+                    <div key={label as string} style={{display:'grid', gridTemplateColumns:'1fr auto', gap:8, fontSize:13, marginBottom:4}}>
+                      <span>{label}</span><strong>{val}/{max}</strong>
+                    </div>
                   ))}
+                  <ul style={{margin:'8px 0 0', paddingLeft:18, fontSize:13, color:'#333', lineHeight:'19px'}}>
+                    {selectedMatch.reasons.map((r,i) => <li key={i}>{r}</li>)}
+                  </ul>
+                  <p style={{fontSize:12, color:'#434657', margin:'8px 0 0'}}>Score calculé depuis ton profil, tes préférences et les infos publiques du lieu. Il ne garantit ni une offre ouverte, ni une réponse.</p>
                 </div>
+                <div style={{display:'flex', flexDirection:'column', gap:8, marginTop:12, fontSize:14}}>
+                  {selected.address && <div><strong>Adresse :</strong> {selected.address}</div>}
+                  {selected.phone && <div><strong>Téléphone :</strong> <a href={`tel:${selected.phone.replace(/\s/g,'')}`} style={{textDecoration:'underline'}}>{selected.phone}</a></div>}
+                  {selected.website && <div><strong>Site :</strong> <a href={selected.website} target="_blank" rel="noreferrer" style={{textDecoration:'underline', wordBreak:'break-all'}}>{selected.website}</a></div>}
+                  {selectedMatch.sectorLabel && <div><strong>Secteur CI détecté :</strong> {selectedMatch.sectorLabel}</div>}
+                </div>
+              </>
+            )}
+            <div style={{display:'flex', gap:8, flexWrap:'wrap', marginTop:14}}>
+              {selected && <a className="nb-btn primary" href={jobsSearchUrl(`${queryRole || profile.targetRole} ${selected.name}`, selected.city || searchCityForLinks)} target="_blank" rel="noreferrer"><span className="material-symbols-outlined" style={{fontSize:18}}>work</span>Voir les offres (cette entreprise)</a>}
+              {selected && <a className="nb-btn" href={googleMapsUrl(selected.name, selected.city || cityInput)} target="_blank" rel="noreferrer"><span className="material-symbols-outlined" style={{fontSize:18}}>directions</span>Itinéraire</a>}
+              {selected && <button className="nb-btn" onClick={()=>addToSuivi(selected)}><span className="material-symbols-outlined" style={{fontSize:18}}>add</span>Ajouter au suivi</button>}
+              {selected && <button className="nb-btn yellow" onClick={()=>toggleSaved(selected)}><span className="material-symbols-outlined" style={{fontSize:18}}>{isSaved(selected.id) ? 'star' : 'star_border'}</span>{isSaved(selected.id) ? 'Sauvegardée' : 'Sauvegarder'}</button>}
+              {selected && selectedMatch && <a className="nb-btn mint" href={whatsappShareUrl(`CapHorizon Jobs Matches CI — Match ${selectedMatch.total}% : ${selected.name} (${selected.category})${selected.city ? ` à ${selected.city}` : ''}. ${selected.address || ''} Entreprise trouvée près de ${searchCityForLinks}.`)} target="_blank" rel="noreferrer"><span className="material-symbols-outlined" style={{fontSize:18}}>forum</span>Partager (WhatsApp)</a>}
+            </div>
+          </section>
+
+          {/* Offres réelles en Côte d’Ivoire (liens externes ciblés, aucune offre inventée) */}
+          <section className="nb-card" style={{padding:20}}>
+            <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Offres réelles en Côte d’Ivoire</h3>
+            <p style={{margin:'0 0 12px', color:'#434657', fontSize:14}}>Ces boutons ouvrent les sites d’emploi ivoiriens avec <strong>tes</strong> critères (métier, ville, contrat, secteur). CapHorizon n’invente pas d’offres : tu postules sur les sites des employeurs.</p>
+            <div style={{display:'flex', flexDirection:'column', gap:8}}>
+              {offerLinks.map(l => (
+                <a key={l.name} href={l.url} target="_blank" rel="noreferrer" className="nb-card-sm" style={{padding:12, boxShadow:'none', background:'#fff', display:'flex', justifyContent:'space-between', gap:10, alignItems:'center'}}>
+                  <span>
+                    <strong style={{fontSize:14}}>{l.name}</strong>
+                    <span style={{display:'block', fontSize:12, color:'#434657', marginTop:2}}>{l.detail || 'Côte d’Ivoire'}</span>
+                  </span>
+                  <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
+                </a>
+              ))}
+            </div>
+            {sources?.sources?.jobs && (
+              <p style={{fontSize:12, color:'#434657', margin:'10px 0 0'}}>
+                Sources détectées pour ta zone : {sources.sources.jobs.map((s:any)=>s.name).join(' · ')}
+              </p>
+            )}
+          </section>
+
+          {/* Entreprises sauvegardées */}
+          <section className="nb-card" style={{padding:20}}>
+            <h3 style={{margin:'0 0 10px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Mes entreprises sauvegardées {saved.length > 0 && <span className="nb-tag" style={{background:'#FFD600'}}>{saved.length}</span>}</h3>
+            {saved.length === 0 ? (
+              <p style={{margin:0, fontSize:14, color:'#434657', lineHeight:'21px'}}>Clique sur « Sauvegarder » sur une fiche entreprise pour la retrouver ici, même après avoir changé de ville dans la recherche.</p>
+            ) : (
+              <div style={{display:'flex', flexDirection:'column', gap:8}}>
+                {saved.map(s => (
+                  <div key={s.id} className="nb-card-sm" style={{padding:12, boxShadow:'none', background:'#FAF9F5', display:'flex', justifyContent:'space-between', gap:10, alignItems:'center'}}>
+                    <span>
+                      <strong style={{fontSize:14}}>★ {s.name}</strong>
+                      <span style={{display:'block', fontSize:12, color:'#434657'}}>{s.category}{s.city ? ` · ${s.city}` : ''}</span>
+                    </span>
+                    <button type="button" className="nb-btn ghost" style={{color:'#BA1A1A', padding:'6px 8px'}} aria-label={`Retirer ${s.name}`} onClick={()=>setSaved(prev=>prev.filter(x=>x.id!==s.id))}><span className="material-symbols-outlined" style={{fontSize:18}}>delete</span></button>
+                  </div>
+                ))}
               </div>
             )}
           </section>
 
+          {/* Alertes de recherche */}
           <section className="nb-card" style={{padding:20}}>
-            <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:20, fontWeight:700}}>Conseiller « salaire réel »</h3>
-            <p style={{margin:'0 0 16px', color:'#434657', fontSize:14}}>Estime ce qu’il te reste vraiment, et si une offre tient ton objectif d’épargne.</p>
+            <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:18, fontWeight:700}}>Alertes de recherche (CI)</h3>
+            <p style={{margin:'0 0 14px', color:'#434657', fontSize:14}}>Enregistre une recherche-type et relance-la en un clic vers les sites ivoiriens. (Conservées sur cet appareil pour l’instant.)</p>
+            <form onSubmit={createAlert}>
+              <div className="field-row">
+                <div className="field"><label className="nb-label">Mot-clé / métier</label><input className="nb-input" value={alertKeyword} onChange={e=>setAlertKeyword(e.target.value)} placeholder="Ex. comptable junior" /></div>
+                <div className="field"><label className="nb-label">Ville</label><input className="nb-input" value={alertCity} onChange={e=>setAlertCity(e.target.value)} placeholder="Ex. Abidjan" /></div>
+              </div>
+              <div className="field-row">
+                <div className="field"><label className="nb-label">Contrat</label>
+                  <select className="nb-input" value={prefs.contract} onChange={e=>setPrefs(p=>({...p, contract: e.target.value as JobMatchPrefs['contract']}))}>
+                    {CI_CONTRACTS.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div className="field"><label className="nb-label">Fréquence souhaitée</label>
+                  <select className="nb-input" value={alertFreq} onChange={e=>setAlertFreq(e.target.value)}>
+                    <option>Chaque jour</option><option>Chaque semaine</option><option>Quand une offre correspond</option>
+                  </select>
+                </div>
+              </div>
+              <button type="submit" className="nb-btn primary"><span className="material-symbols-outlined" style={{fontSize:18}}>notifications_active</span>Créer l’alerte</button>
+            </form>
+            {alerts.length > 0 && (
+              <div style={{display:'flex', flexDirection:'column', gap:8, marginTop:14}}>
+                {alerts.map(a => (
+                  <div key={a.id} className="nb-card-sm" style={{padding:12, boxShadow:'none', background:'#FAF9F5'}}>
+                    <div style={{display:'flex', justifyContent:'space-between', gap:10, alignItems:'flex-start'}}>
+                      <div>
+                        <strong style={{fontSize:14}}>{a.keyword}</strong>
+                        <div style={{fontSize:12, color:'#434657', marginTop:2}}>{a.city} · {a.contract} · {a.freq} · créée le {a.createdAt}</div>
+                      </div>
+                      <button type="button" className="nb-btn ghost" style={{color:'#BA1A1A', padding:'6px 8px'}} aria-label="Supprimer l’alerte" onClick={()=>setAlerts(prev=>prev.filter(x=>x.id!==a.id))}><span className="material-symbols-outlined" style={{fontSize:18}}>delete</span></button>
+                    </div>
+                    <div style={{display:'flex', gap:8, flexWrap:'wrap', marginTop:8}}>
+                      <a className="nb-btn" href={jobsSearchUrl(a.keyword, a.city)} target="_blank" rel="noreferrer" style={{padding:'8px 12px'}}><span className="material-symbols-outlined" style={{fontSize:18}}>search</span>Relancer la recherche</a>
+                      <a className="nb-btn mint" href={whatsappShareUrl(`Alerte emploi CI : ${a.keyword} à ${a.city} (${a.contract}). À vérifier sur les sites d’emploi ivoiriens.`)} target="_blank" rel="noreferrer" style={{padding:'8px 12px'}}><span className="material-symbols-outlined" style={{fontSize:18}}>forum</span>Partager</a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Budget réel en FCFA */}
+          <section className="nb-card" style={{padding:20}}>
+            <h3 style={{margin:'0 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:20, fontWeight:700}}>Conseiller « salaire réel » — FCFA</h3>
+            <p style={{margin:'0 0 16px', color:'#434657', fontSize:14}}>Estime ce qu’il te reste vraiment en Côte d’Ivoire (transport SOTRA / woro-woro / taxi, logement, nourriture) et si une offre tient ton objectif d’épargne.</p>
             <div className="field-row">
-              <div className="field"><label className="nb-label">Salaire net (€/mois)</label><input className="nb-input" type="number" value={salary} onChange={e=>setSalary(Number(e.target.value))} /></div>
-              <div className="field"><label className="nb-label">Transport (€/mois)</label><input className="nb-input" type="number" value={transport} onChange={e=>setTransport(Number(e.target.value))} /></div>
+              <div className="field"><label className="nb-label">Salaire net (FCFA/mois)</label><input className="nb-input" type="number" value={salary} onChange={e=>setSalary(Number(e.target.value))} /></div>
+              <div className="field"><label className="nb-label">Transport (FCFA/mois)</label><input className="nb-input" type="number" value={transport} onChange={e=>setTransport(Number(e.target.value))} /><div className="helper">SOTRA, woro-woro, taxi, carburant…</div></div>
             </div>
             <div className="field-row">
-              <div className="field"><label className="nb-label">Logement (€/mois)</label><input className="nb-input" type="number" value={housing} onChange={e=>setHousing(Number(e.target.value))} /><div className="helper">0 si hébergé en famille.</div></div>
-              <div className="field"><label className="nb-label">Nourriture (€/mois)</label><input className="nb-input" type="number" value={food} onChange={e=>setFood(Number(e.target.value))} /></div>
+              <div className="field"><label className="nb-label">Logement (FCFA/mois)</label><input className="nb-input" type="number" value={housing} onChange={e=>setHousing(Number(e.target.value))} /><div className="helper">0 si hébergé en famille.</div></div>
+              <div className="field"><label className="nb-label">Nourriture (FCFA/mois)</label><input className="nb-input" type="number" value={food} onChange={e=>setFood(Number(e.target.value))} /></div>
             </div>
             <div className="field-row">
-              <div className="field"><label className="nb-label">Autres charges (€/mois)</label><input className="nb-input" type="number" value={other} onChange={e=>setOther(Number(e.target.value))} /></div>
-              <div className="field"><label className="nb-label">Objectif épargne (€/mois)</label><input className="nb-input" type="number" value={savings} onChange={e=>setSavings(Number(e.target.value))} /></div>
+              <div className="field"><label className="nb-label">Autres charges (FCFA/mois)</label><input className="nb-input" type="number" value={other} onChange={e=>setOther(Number(e.target.value))} /></div>
+              <div className="field"><label className="nb-label">Objectif épargne (FCFA/mois)</label><input className="nb-input" type="number" value={savings} onChange={e=>setSavings(Number(e.target.value))} /></div>
             </div>
 
             <div className="nb-card-sm" style={{padding:16, boxShadow:'none', background:'#FAF9F5'}}>
               <div style={{display:'grid', gridTemplateColumns:'1fr auto', gap:8, fontSize:14}}>
-                <span>Salaire net</span><strong>{salary} €</strong>
-                <span>− Transport</span><strong>- {transport} €</strong>
-                <span style={{borderTop:'1px solid #D9D7CF', paddingTop:8}}>Reste après transport</span><strong style={{borderTop:'1px solid #D9D7CF', paddingTop:8}}>{afterTransport} €</strong>
-                <span>− Charges (logement + nourriture + autres)</span><strong>- {charges} €</strong>
-                <span style={{borderTop:'1px solid #D9D7CF', paddingTop:8}}>Reste après charges</span><strong style={{borderTop:'1px solid #D9D7CF', paddingTop:8, color: afterCharges >= 0 ? '#116B54' : '#BA1A1A'}}>{afterCharges} €</strong>
-                <span>− Objectif épargne</span><strong>- {savings} €</strong>
-                <span style={{borderTop:'2px solid #111', paddingTop:8, fontWeight:800}}>Reste pour vivre</span><strong style={{borderTop:'2px solid #111', paddingTop:8, fontSize:18, color: afterSavings >= 0 ? '#116B54' : '#BA1A1A'}}>{afterSavings} €</strong>
+                <span>Salaire net</span><strong>{formatFCFA(salary)}</strong>
+                <span>− Transport</span><strong>- {formatFCFA(transport)}</strong>
+                <span style={{borderTop:'1px solid #D9D7CF', paddingTop:8}}>Reste après transport</span><strong style={{borderTop:'1px solid #D9D7CF', paddingTop:8}}>{formatFCFA(afterTransport)}</strong>
+                <span>− Charges (logement + nourriture + autres)</span><strong>- {formatFCFA(charges)}</strong>
+                <span style={{borderTop:'1px solid #D9D7CF', paddingTop:8}}>Reste après charges</span><strong style={{borderTop:'1px solid #D9D7CF', paddingTop:8, color: afterCharges >= 0 ? '#116B54' : '#BA1A1A'}}>{formatFCFA(afterCharges)}</strong>
+                <span>− Objectif épargne</span><strong>- {formatFCFA(savings)}</strong>
+                <span style={{borderTop:'2px solid #111', paddingTop:8, fontWeight:800}}>Reste pour vivre</span><strong style={{borderTop:'2px solid #111', paddingTop:8, fontSize:18, color: afterSavings >= 0 ? '#116B54' : '#BA1A1A'}}>{formatFCFA(afterSavings)}</strong>
               </div>
             </div>
 
             <div className="nb-card-sm" style={{padding:14, marginTop:14, background: viable ? '#F2FFF8' : '#FFF6F6', borderColor:'#111', boxShadow:'none'}}>
-              <div style={{fontWeight:800, marginBottom:4}}>{viable ? '✅ Offre tenable avec ton objectif' : '⚠️ Offre trop juste pour ton objectif'}</div>
+              <div style={{fontWeight:800, marginBottom:4}}>{salary === 0 ? 'Renseigne ton salaire pour tester une offre' : viable ? 'Offre tenable avec ton objectif' : 'Offre trop juste pour ton objectif'}</div>
               <div style={{fontSize:13, color:'#333', lineHeight:'20px'}}>
-                {viable
-                  ? `Tu peux épargner ${savings} €/mois et il te reste ${afterSavings} € pour vivre.`
-                  : `Il te manque ${Math.abs(afterSavings)} €/mois pour atteindre ton objectif d’épargne. Pistes : réduire le transport (plus proche/télétravail), négocier le salaire, ou viser un poste à ${salary + Math.abs(afterSavings)} € net pour tenir ton plan.`}
+                {salary === 0
+                  ? 'Indique un salaire net en FCFA pour voir le reste à vivre réel à Abidjan ou dans ta ville.'
+                  : viable
+                    ? `Tu peux épargner ${formatFCFA(savings)}/mois et il te reste ${formatFCFA(afterSavings)} pour vivre.`
+                    : `Il te manque ${formatFCFA(Math.abs(afterSavings))}/mois pour atteindre ton objectif d’épargne. Pistes : réduire le transport (poste plus proche de ta commune, hybride), négocier le salaire, ou viser ${formatFCFA(salary + Math.abs(afterSavings))} net pour tenir ton plan.`}
               </div>
             </div>
           </section>

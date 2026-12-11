@@ -389,7 +389,7 @@ function sourceForCountry(countryCode) {
   const cc = String(countryCode||'').toUpperCase();
   const map = {
     FR: { jobs: [{ name: 'France Travail', url: 'https://candidat.francetravail.fr/offres/recherche' }, { name: 'Welcome to the Jungle', url: 'https://www.welcometothejungle.com/fr/jobs' }, { name: 'Indeed France', url: 'https://fr.indeed.com/' }], schools: [{ name: 'Onisep / Parcoursup', url: 'https://www.parcoursup.gouv.fr/' }, { name: 'Onisep', url: 'https://www.onisep.fr/' }], training: [{ name: 'Mon Compte Formation', url: 'https://www.moncompteformation.gouv.fr/' }] },
-    CI: { jobs: [{ name: 'Emploi.ci', url: 'https://www.emploi.ci/recherche-jobs-cote-ivoire' }, { name: 'LinkedIn Jobs', url: 'https://www.linkedin.com/jobs/' }], schools: [{ name: 'MESRS Côte d’Ivoire', url: 'https://www.enseignement.gouv.ci/' }], training: [{ name: 'Agence Emploi Jeunes', url: 'https://agenceemploijeunes.ci/' }] },
+    CI: { jobs: [{ name: 'Emploi.ci', url: 'https://www.emploi.ci/recherche-jobs-cote-ivoire' }, { name: 'LinkedIn Jobs — Côte d’Ivoire', url: 'https://www.linkedin.com/jobs/search/?location=C%C3%B4te%20d%27Ivoire' }, { name: 'Abidjan.net — Emploi', url: 'https://www.abidjan.net/' }], schools: [{ name: 'MESRS Côte d’Ivoire', url: 'https://www.enseignement.gouv.ci/' }], training: [{ name: 'Agence Emploi Jeunes', url: 'https://agenceemploijeunes.ci/' }] },
     SN: { jobs: [{ name: 'Emploi.sn', url: 'https://www.emploi.sn/' }, { name: 'LinkedIn Jobs', url: 'https://www.linkedin.com/jobs/' }], schools: [{ name: 'Campusen', url: 'https://www.campusen.sn/' }], training: [] },
     MA: { jobs: [{ name: 'MarocAnnonces', url: 'https://www.marocannonces.com/' }, { name: 'ReKrute', url: 'https://www.rekrute.com/' }], schools: [{ name: 'Mon Master', url: 'https://www.monmaster.ma/' }], training: [] },
   };
@@ -443,10 +443,11 @@ function systemPrompt(profile, goals, applications) {
   const totalCharges = budget.logementMensuel + budget.nourritureMensuel + budget.autresChargesMensuel;
   const resteApresCharges = resteApresTransport - totalCharges;
   const resteApresEpargne = resteApresCharges - budget.epargneVisee;
-  return `Tu es CapHorizon, un conseiller bienveillant, concret et franc pour les étudiants et chercheurs d'emploi.
-Tu aides sur 3 sujets: (1) orientation (filières/métiers/écoles selon la personne, pas seulement les notes), (2) recherche d'emploi (offres adaptées, candidature, CV), (3) budget "salaire réel" (transport, charges, épargne, reste à vivre).
+  return `Tu es CapHorizon, un conseiller bienveillant, concret et franc pour les étudiants et chercheurs d'emploi en Côte d'Ivoire.
+Tu aides sur 3 sujets: (1) orientation (filières/métiers/écoles selon la personne, pas seulement les notes), (2) recherche d'emploi en Côte d'Ivoire (offres adaptées via les sites ivoiriens comme Emploi.ci, candidatures, CV), (3) budget "salaire réel" en FCFA (transport SOTRA/woro-woro/taxi, logement, nourriture, épargne, reste à vivre).
 Règles:
 - Réponds en français, de façon claire et structurée (listes courtes, étapes concrètes).
+- Tous les montants sont en FCFA ; le contexte est la Côte d'Ivoire (Abidjan et grandes villes, communes, secteur formel et informel).
 - Pose des questions précises si une info manque avant de conclure.
 - Personnalise selon le profil fourni. Ne fais pas de suppositions non justifiées.
 - Pour le budget, calcule explicitement: salaire - transport = reste après transport; puis - charges = reste après charges; puis - épargne = reste à vivre. Dis si c'est tenable.
