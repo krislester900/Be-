@@ -1,4 +1,5 @@
 import { CLASSES, SERIES, MATIERES, type LyceeData } from '../lib/lycee';
+import NbSelect from './NbSelect';
 
 /** Bloc commun des pages lycéen : classe, série, ville, matières forte/faible. Léger, une grille. */
 export default function LyceeWhoForm({ data, onPatch }: { data: LyceeData; onPatch: (p: Partial<LyceeData>) => void }) {
@@ -8,17 +9,13 @@ export default function LyceeWhoForm({ data, onPatch }: { data: LyceeData; onPat
       <div className="filter-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <div>
           <label className="nb-label">Classe</label>
-          <select className="nb-input" value={data.classe} onChange={e => onPatch({ classe: e.target.value })}>
-            <option value="">Choisir…</option>
-            {CLASSES.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
+          <NbSelect value={data.classe} onChange={v => onPatch({ classe: v })} placeholder="Choisir…" ariaLabel="Classe"
+            options={[{ value: '', label: 'Choisir…' }, ...CLASSES]} />
         </div>
         <div>
           <label className="nb-label">Série</label>
-          <select className="nb-input" value={data.serie} onChange={e => onPatch({ serie: e.target.value })}>
-            <option value="">Je ne sais pas encore</option>
-            {SERIES.map(s => <option key={s} value={s}>Série {s}</option>)}
-          </select>
+          <NbSelect value={data.serie} onChange={v => onPatch({ serie: v })} placeholder="Je ne sais pas encore" ariaLabel="Série"
+            options={[{ value: '', label: 'Je ne sais pas encore' }, ...SERIES.map(s => ({ value: s, label: `Série ${s}` }))]} />
         </div>
         <div>
           <label className="nb-label">Ville / commune</label>
@@ -26,17 +23,13 @@ export default function LyceeWhoForm({ data, onPatch }: { data: LyceeData; onPat
         </div>
         <div>
           <label className="nb-label">Matière forte</label>
-          <select className="nb-input" value={data.matiereForte} onChange={e => onPatch({ matiereForte: e.target.value })}>
-            <option value="">Choisir…</option>
-            {MATIERES.map(m => <option key={m} value={m}>{m}</option>)}
-          </select>
+          <NbSelect value={data.matiereForte} onChange={v => onPatch({ matiereForte: v })} placeholder="Choisir…" ariaLabel="Matière forte"
+            options={[{ value: '', label: 'Choisir…' }, ...MATIERES]} />
         </div>
         <div>
           <label className="nb-label">Matière à travailler</label>
-          <select className="nb-input" value={data.matiereFaible} onChange={e => onPatch({ matiereFaible: e.target.value })}>
-            <option value="">Choisir…</option>
-            {MATIERES.map(m => <option key={m} value={m}>{m}</option>)}
-          </select>
+          <NbSelect value={data.matiereFaible} onChange={v => onPatch({ matiereFaible: v })} placeholder="Choisir…" ariaLabel="Matière à travailler"
+            options={[{ value: '', label: 'Choisir…' }, ...MATIERES]} />
           <div className="helper">Sans honte : c’est juste pour t’aider à progresser.</div>
         </div>
       </div>

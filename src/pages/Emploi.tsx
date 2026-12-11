@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import MapView, { type MapMarker } from '../components/MapView';
+import NbSelect from '../components/NbSelect';
 import type { Profile, Application } from '../lib/types';
 import { uid } from '../lib/storage';
 import { fetchNearbyPlaces, geocodeCity, reverseGeocode, placePopup, jobsSearchUrl, type Place, type GeoPoint } from '../lib/geo';
@@ -302,22 +303,18 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
         <div className="filter-grid" style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:10}}>
           <div>
             <label className="nb-label">Type de contrat souhaité</label>
-            <select className="nb-input" value={prefs.contract} onChange={e=>setPrefs(p=>({...p, contract: e.target.value as JobMatchPrefs['contract']}))}>
-              {CI_CONTRACTS.map(c => <option key={c} value={c}>{c === 'Tous' ? 'Tous les contrats' : c}</option>)}
-            </select>
+            <NbSelect value={prefs.contract} onChange={v=>setPrefs(p=>({...p, contract: v as JobMatchPrefs['contract']}))} ariaLabel="Type de contrat souhaité"
+              options={CI_CONTRACTS.map(c => ({ value: c, label: c === 'Tous' ? 'Tous les contrats' : c }))} />
           </div>
           <div>
             <label className="nb-label">Mode de travail</label>
-            <select className="nb-input" value={prefs.workMode} onChange={e=>setPrefs(p=>({...p, workMode: e.target.value as JobMatchPrefs['workMode']}))}>
-              {CI_WORK_MODES.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </select>
+            <NbSelect value={prefs.workMode} onChange={v=>setPrefs(p=>({...p, workMode: v as JobMatchPrefs['workMode']}))} ariaLabel="Mode de travail"
+              options={CI_WORK_MODES} />
           </div>
           <div>
             <label className="nb-label">Secteur qui t’intéresse</label>
-            <select className="nb-input" value={prefs.sectorId} onChange={e=>setPrefs(p=>({...p, sectorId: e.target.value}))}>
-              <option value="">Tous les secteurs</option>
-              {CI_SECTORS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
-            </select>
+            <NbSelect value={prefs.sectorId} onChange={v=>setPrefs(p=>({...p, sectorId: v}))} ariaLabel="Secteur qui t’intéresse"
+              options={[{ value: '', label: 'Tous les secteurs' }, ...CI_SECTORS.map(s => ({ value: s.id, label: s.label }))]} />
           </div>
           <div>
             <label className="nb-label">Ville / commune souhaitée</label>
@@ -585,14 +582,12 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
               </div>
               <div className="field-row">
                 <div className="field"><label className="nb-label">Contrat</label>
-                  <select className="nb-input" value={prefs.contract} onChange={e=>setPrefs(p=>({...p, contract: e.target.value as JobMatchPrefs['contract']}))}>
-                    {CI_CONTRACTS.map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
+                  <NbSelect value={prefs.contract} onChange={v=>setPrefs(p=>({...p, contract: v as JobMatchPrefs['contract']}))} ariaLabel="Contrat de l’alerte"
+                    options={CI_CONTRACTS} />
                 </div>
                 <div className="field"><label className="nb-label">Fréquence souhaitée</label>
-                  <select className="nb-input" value={alertFreq} onChange={e=>setAlertFreq(e.target.value)}>
-                    <option>Chaque jour</option><option>Chaque semaine</option><option>Quand une offre correspond</option>
-                  </select>
+                  <NbSelect value={alertFreq} onChange={setAlertFreq} ariaLabel="Fréquence souhaitée"
+                    options={['Chaque jour', 'Chaque semaine', 'Quand une offre correspond']} />
                 </div>
               </div>
               <button type="submit" className="nb-btn primary"><span className="material-symbols-outlined" style={{fontSize:18}}>notifications_active</span>Créer l’alerte</button>

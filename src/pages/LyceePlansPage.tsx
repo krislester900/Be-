@@ -4,6 +4,7 @@ import type { Goal, Profile } from '../lib/types';
 import { uid } from '../lib/storage';
 import { useLycee } from '../hooks/useLycee';
 import { JALONS } from '../lib/lycee';
+import NbSelect from '../components/NbSelect';
 
 const PRIORITES = ['Choix 1', 'Choix 2', 'Choix 3', 'À confirmer'];
 
@@ -45,18 +46,16 @@ export default function LyceePlansPage({ profile, onProfileChange, onAddGoal }: 
         <form onSubmit={addVoeu} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <div style={{ flex: '1 1 220px' }}>
             <label className="nb-label">Formation souhaitée</label>
-            <input className="nb-input" value={voeuTitre} onChange={e => setVoeuTitre(e.target.value)} placeholder="Ex. Licence de Droit (UFHB), BTS informatique…" list="voeux-list" />
-            <datalist id="voeux-list">
-              <option value="Licence de Droit — UFHB" /><option value="Ingénierie — INP-HB Yamoussoukro" />
-              <option value="Statistique — ENSA Yamoussoukro" /><option value="BTS informatique" />
-              <option value="Licence SVT / Agronomie" /><option value="Licence Économie-Gestion" />
-            </datalist>
+            <input className="nb-input" value={voeuTitre} onChange={e => setVoeuTitre(e.target.value)} placeholder="Ex. Licence de Droit (UFHB), BTS informatique…" />
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+              {['Licence de Droit — UFHB', 'Ingénierie — INP-HB', 'Statistique — ENSA', 'BTS informatique', 'Licence SVT / Agronomie', 'Licence Économie-Gestion'].map(s => (
+                <button key={s} type="button" className="nb-chip" style={{ cursor: 'pointer', background: voeuTitre === s ? '#FFD600' : '#fff' }} onClick={() => setVoeuTitre(s)}>{s}</button>
+              ))}
+            </div>
           </div>
           <div style={{ width: 150 }}>
             <label className="nb-label">Priorité</label>
-            <select className="nb-input" value={voeuPriorite} onChange={e => setVoeuPriorite(e.target.value)}>
-              {PRIORITES.map(p => <option key={p} value={p}>{p}</option>)}
-            </select>
+            <NbSelect value={voeuPriorite} onChange={setVoeuPriorite} ariaLabel="Priorité du vœu" options={PRIORITES} />
           </div>
           <button type="submit" className="nb-btn primary" style={{ padding: '10px 14px' }}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>add</span>Ajouter</button>
         </form>

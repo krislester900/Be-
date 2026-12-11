@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Goal, Application } from '../lib/types';
 import { uid } from '../lib/storage';
+import NbSelect from '../components/NbSelect';
 
 const statusLabel: Record<Goal['status'], string> = { todo: 'À faire', doing: 'En cours', done: 'Terminé' };
 const statusColor: Record<Goal['status'], string> = { todo: '#F2F0E8', doing: '#DDE1FF', done: '#CFF7EC' };
@@ -101,12 +102,8 @@ export default function Suivi({ goals, applications, onGoalsChange, onApplicatio
               <div className="field-row">
                 <div className="field">
                   <label className="nb-label">Catégorie</label>
-                  <select className="nb-input" value={category} onChange={e=>setCategory(e.target.value as Goal['category'])}>
-                    <option value="emploi">Emploi</option>
-                    <option value="orientation">Orientation</option>
-                    <option value="competences">Compétences</option>
-                    <option value="budget">Budget</option>
-                  </select>
+                  <NbSelect value={category} onChange={v=>setCategory(v as Goal['category'])} ariaLabel="Catégorie d’objectif"
+                    options={[{ value: 'emploi', label: 'Emploi' }, { value: 'orientation', label: 'Orientation' }, { value: 'competences', label: 'Compétences' }, { value: 'budget', label: 'Budget' }]} />
                 </div>
                 <div className="field"><label className="nb-label">Échéance</label><input className="nb-input" type="date" value={due} onChange={e=>setDue(e.target.value)} /></div>
               </div>
@@ -140,13 +137,8 @@ export default function Suivi({ goals, applications, onGoalsChange, onApplicatio
                 <div className="field-row" style={{marginBottom:8}}>
                   <div className="field" style={{marginBottom:0}}>
                     <label className="nb-label">Statut</label>
-                    <select className="nb-input" value={a.status} onChange={e=>updateApp(a.id,{status:e.target.value as Application['status']})}>
-                      <option value="à postuler">À postuler</option>
-                      <option value="envoyée">Envoyée</option>
-                      <option value="entretien">Entretien</option>
-                      <option value="offre">Offre</option>
-                      <option value="refus">Refus</option>
-                    </select>
+                    <NbSelect value={a.status} onChange={v=>updateApp(a.id,{status:v as Application['status']})} ariaLabel="Statut de la candidature"
+                      options={[{ value: 'à postuler', label: 'À postuler' }, { value: 'envoyée', label: 'Envoyée' }, { value: 'entretien', label: 'Entretien' }, { value: 'offre', label: 'Offre' }, { value: 'refus', label: 'Refus' }]} />
                   </div>
                   <div className="field" style={{marginBottom:0}}><label className="nb-label">Date</label><input className="nb-input" type="date" value={a.date} onChange={e=>updateApp(a.id,{date:e.target.value})} /></div>
                 </div>

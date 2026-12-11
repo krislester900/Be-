@@ -48,8 +48,12 @@ export default function LyceeNotesPage({ profile, onProfileChange }: { profile: 
         <form onSubmit={addMatiere} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 18, alignItems: 'flex-end' }}>
           <div style={{ flex: '1 1 200px' }}>
             <label className="nb-label">Nouvelle matière</label>
-            <input className="nb-input" value={newMatiere} onChange={e => setNewMatiere(e.target.value)} placeholder="Ex. Mathématiques" list="matieres-list" />
-            <datalist id="matieres-list">{MATIERES.map(m => <option key={m} value={m} />)}</datalist>
+            <input className="nb-input" value={newMatiere} onChange={e => setNewMatiere(e.target.value)} placeholder="Ex. Mathématiques" />
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+              {MATIERES.slice(0, 6).map(m => (
+                <button key={m} type="button" className="nb-chip" style={{ cursor: 'pointer', background: newMatiere === m ? '#FFD600' : '#fff' }} onClick={() => setNewMatiere(m)}>{m}</button>
+              ))}
+            </div>
           </div>
           <div style={{ width: 110 }}>
             <label className="nb-label">Coefficient</label>

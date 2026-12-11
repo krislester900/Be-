@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Profile } from '../lib/types';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import NbSelect from '../components/NbSelect';
 import { defaultState, clearSavedState } from '../lib/storage';
 
 export default function ProfilePage({ profile, onChange }: { profile: Profile; onChange: (p: Profile) => void }) {
@@ -95,11 +96,8 @@ export default function ProfilePage({ profile, onChange }: { profile: Profile; o
           <div className="field-row">
             <div className="field">
               <label className="nb-label">Mode de travail</label>
-              <select className="nb-input" value={form.workMode} onChange={e=>set('workMode', e.target.value as Profile['workMode'])}>
-                <option value="presentiel">Présentiel</option>
-                <option value="hybride">Hybride</option>
-                <option value="teletravail">Télétravail</option>
-              </select>
+              <NbSelect value={form.workMode} onChange={v=>set('workMode', v as Profile['workMode'])} ariaLabel="Mode de travail"
+                options={[{ value: 'presentiel', label: 'Présentiel' }, { value: 'hybride', label: 'Hybride' }, { value: 'teletravail', label: 'Télétravail' }]} />
             </div>
             <div className="field"><label className="nb-label">Disponibilité</label><input className="nb-input" value={form.availability} onChange={e=>set('availability', e.target.value)} placeholder="Ex. Dès septembre 2026" /></div>
           </div>

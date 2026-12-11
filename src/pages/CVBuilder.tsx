@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Profile, Experience, Education, CVStyle } from '../lib/types';
 import { uid } from '../lib/storage';
+import NbSelect from '../components/NbSelect';
 
 function emptyExp(): Experience { return { id: uid('exp'), title: '', company: '', location: '', start: '', end: '', current: false, description: '' }; }
 function emptyEdu(): Education { return { id: uid('edu'), degree: '', school: '', location: '', start: '', end: '', description: '' }; }
@@ -48,11 +49,8 @@ export default function CVBuilder({ profile, cvStyle, onProfileChange, onStyleCh
             <div className="field-row">
               <div className="field" style={{marginBottom:0}}>
                 <label className="nb-label">Modèle</label>
-                <select className="nb-input" value={style.template} onChange={e=>{ setSaved(false); setStyle(s=>({...s, template: e.target.value as CVStyle['template']})); }}>
-                  <option value="moderne">Moderne (recommandé)</option>
-                  <option value="classique">Classique</option>
-                  <option value="compact">Compact</option>
-                </select>
+                <NbSelect value={style.template} onChange={v=>{ setSaved(false); setStyle(s=>({...s, template: v as CVStyle['template']})); }} ariaLabel="Modèle de CV"
+                  options={[{ value: 'moderne', label: 'Moderne (recommandé)' }, { value: 'classique', label: 'Classique' }, { value: 'compact', label: 'Compact' }]} />
               </div>
               <div className="field" style={{marginBottom:0}}>
                 <label className="nb-label">Couleur d’accent</label>

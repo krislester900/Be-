@@ -51,6 +51,38 @@ input, select, textarea { font-family: inherit; }
   background: var(--paper); color: var(--ink); font-size: 14px; line-height: 20px;
 }
 .nb-input:focus { outline: 2px solid var(--cobalt); outline-offset: 1px; }
+
+/* Boîte d'options sur mesure (même design que le site, partout) */
+.nb-select { position: relative; width: 100%; }
+.nb-select-btn {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 12px; min-height: 46px; border: 2px solid var(--ink); border-radius: 8px;
+  background: var(--paper); color: var(--ink); font-size: 15px; line-height: 20px; font-weight: 600;
+  box-shadow: 3px 3px 0 0 var(--ink); text-align: left; cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.nb-select-btn:hover { background: #fff; }
+.nb-select-btn.open { transform: translate(2px, 2px); box-shadow: 1px 1px 0 0 var(--ink); background: #fff; }
+.nb-select-btn:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 1px; }
+.nb-select-btn:disabled { opacity: .55; cursor: not-allowed; }
+.nb-select-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nb-select-chevron { font-size: 22px !important; flex-shrink: 0; transition: transform .15s ease; }
+.nb-select-chevron.open { transform: rotate(180deg); }
+.nb-select-panel {
+  position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 60;
+  background: #fff; border: 2px solid var(--ink); border-radius: 12px; box-shadow: 4px 4px 0 0 var(--ink);
+  padding: 6px; display: flex; flex-direction: column; gap: 4px;
+  max-height: 280px; overflow-y: auto; animation: nb-pop .12s ease-out;
+}
+@keyframes nb-pop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.nb-select-option {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; text-align: left; padding: 10px 12px; min-height: 44px;
+  border: 2px solid transparent; border-radius: 8px; background: transparent;
+  font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer;
+}
+.nb-select-option:hover { background: var(--yellow); border-color: var(--ink); }
+.nb-select-option.selected { background: var(--ink); color: #fff; }
 .nb-label { display:block; font-size: 12px; font-weight: 700; margin-bottom: 6px; letter-spacing: 0.2px; }
 .nb-chip {
   display:inline-flex; align-items:center; gap:6px; padding: 4px 10px;
