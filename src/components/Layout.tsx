@@ -31,6 +31,9 @@ function titleFor(path: string) {
   if (path.startsWith('/cv')) return 'Constructeur de CV';
   if (path.startsWith('/emploi')) return 'Jobs Matches — Côte d’Ivoire';
   if (path.startsWith('/orientation')) return 'Orientation & Écoles';
+  if (path.startsWith('/lycee/notes')) return 'Mes notes — Lycéen';
+  if (path.startsWith('/lycee/plans')) return 'Mon plan après le BAC';
+  if (path.startsWith('/lycee/profil')) return 'Qui es-tu ? Tes penchants';
   if (path.startsWith('/lycee')) return 'Espace Lycéen';
   if (path.startsWith('/agent')) return 'Agent IA — Conseiller';
   if (path.startsWith('/suivi')) return 'Mon suivi';
