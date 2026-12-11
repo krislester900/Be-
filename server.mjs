@@ -556,7 +556,7 @@ async function callOpenRouter(system, mappedMessages) {
   let lastError = '';
   for (const model of models) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 25000);
+    const timer = setTimeout(() => ctrl.abort(), 15000);
     try {
       const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         signal: ctrl.signal,
@@ -648,6 +648,38 @@ Tu peux me décrire tes symptômes (depuis quand, intensité) : je t'aiderai à 
     }
     if (/(ne vais pas|vais pas|manque|manquer|absent).*(école|ecole)|école.*(absent|manquer)/i.test(lastUserText)) {
       return json(res, 200, { provider: 'école', reply: `Si tu ne vas pas à l'école, voici ce qui se passe concrètement :\n\n• Tu manques des cours : les apprentissages s'accumulent et les devoirs/examens deviennent vite plus difficiles.\n• Tu peux prendre du retard pour le BAC et pour tes projets après le lycée.\n• L'école et ta famille sont prévenues : des absences répétées finissent par attirer l'attention, car l'école est là pour te protéger et t'aider.\n\nSi quelque chose t'empêche d'y aller (santé, transport, peur, harcèlement, problèmes à la maison…), dis-le à un adulte de confiance, un enseignant ou le conseiller d'orientation : on peut trouver une solution ensemble. Qu'est-ce qui te ferait manquer l'école en ce moment ?` });
+    }
+
+    // Profil / niveau scolaire : réponse directe depuis les données fraîches de l'interface.
+    if (/niveau scolaire|tu sais.*profil|que sais-tu|connais-tu.*(niveau|profil)|mon profil scolaire|ce que j'ai mis/i.test(lastUserText)) {
+      const l = lycee && typeof lycee === 'object' ? lycee : {};
+      const mats = Array.isArray(l.matieres) ? l.matieres : [];
+      let somme = 0, coefTotal = 0, meilleure = null;
+      for (const m of mats) {
+        const notes = Array.isArray(m.notes) ? m.notes.filter(n => Number.isFinite(Number(n))) : [];
+        const moy = notes.length ? notes.reduce((a, b) => a + Number(b), 0) / notes.length : (Number.isFinite(Number(m.moyenne)) ? Number(m.moyenne) : null);
+        if (moy === null) continue;
+        const coef = Math.max(1, Number(m.coefficient) || 1);
+        somme += moy * coef; coefTotal += coef;
+        if (!meilleure || moy > meilleure.moy) meilleure = { matiere: m.matiere, moy };
+      }
+      const moyenneGen = coefTotal ? somme / coefTotal : (Number.isFinite(Number(l.moyenneGenerale)) ? Number(l.moyenneGenerale) : null);
+      const fr = (n) => (Math.round(n * 100) / 100).toString().replace('.', ',');
+      const lignes = [
+        `Oui, je peux te le dire à partir de ce que tu as mis dans ton espace :`,
+        ``,
+        `• Niveau scolaire : ${[l.classe, l.serie ? `série ${l.serie}` : ''].filter(Boolean).join(' ') || profile.diploma || 'pas encore renseigné'}`,
+        `• Ville / commune : ${l.ville || profile.city || 'pas encore renseignée'}`,
+        l.matiereForte ? `• Matière forte déclarée : ${l.matiereForte}` : null,
+        l.matiereATravailler ? `• Matière à travailler : ${l.matiereATravailler}` : null,
+        moyenneGen !== null ? `• Moyenne générale recalculée depuis tes notes et coefficients : ${fr(moyenneGen)}/20` : null,
+        meilleure ? `• Meilleure matière : ${meilleure.matiere} (${fr(meilleure.moy)}/20)` : null,
+        Array.isArray(l.voeuxApresBac) && l.voeuxApresBac.length ? `• Vœux après BAC : ${l.voeuxApresBac.map(v => v.titre).join(' · ')}` : null,
+        Array.isArray(l.penchants) && l.penchants.length ? `• Tes penchants : ${l.penchants.slice(0, 3).join(', ')}` : null,
+        ``,
+        `C'est exactement ces infos que j'utilise pour tes analyses de notes, ton plan et ton orientation. Besoin que je mette quelque chose à jour ? Dis-moi par exemple « je suis en Première C » et j'enregistre.`,
+      ].filter(Boolean);
+      return json(res, 200, { provider: 'profil', reply: lignes.join('\n') });
     }
 
     const provider = activeAiProvider();
