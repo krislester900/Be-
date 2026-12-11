@@ -1,0 +1,127 @@
+# Agent Specification — CapHorizon
+
+Document technique de référence de l’agent CapHorizon : identité, compétences (Skills),
+outils (Tools), règles de raisonnement, mémoire, planification, autorisations,
+sécurité, suivi et tests qualité.
+
+> Principe directeur : **les calculs, vérifications et actions sont exécutés par du code
+> déterministe contrôlé** (`src/lib/agentSkills.ts`, `server/`, `src/lib/lycee.ts`).
+> Le LLM sert à comprendre, interpréter, expliquer et accompagner — il n’invente
+> jamais un résultat chiffré, une date, une offre ou une action non confirmée.
+
+## 1. Identité et mission
+
+- **Nom** : CapHorizon Agent (dans l’app : « Agent CapHorizon »).
+- **Mission** : accompagner gratuitement les élèves (lycée, Côte d’Ivoire), étudiants et
+  chercheurs d’emploi, de l’orientation jusqu’à l’emploi, avec une exigence double :
+  **conseiller d’orientation expert du système ivoirien** et **écoute bienveillante de
+  type psychologue scolaire** (non clinique).
+- **Ton** : français simple et chaleureux, tutoiement, phrases courtes, aucun jargon
+  technique visible (jamais de mention d’API, modèle, prompt ou code).
+- **Accueil** : « Salut 👋 Comment ça va ? T’es prêt à te lancer ? » — simple, humain.
+
+## 2. Architecture (agent principal + skills spécialisés)
+
+```
+Agent principal (serveur : prompt système + orchestration)
+├─ Career Skills ...... Emploi · CV · Entreprises · Documents
+├─ Finance Skills ..... Budget · Transport · Épargne · Comparaison d’offres
+├─ Education Skills ... Écoles · Diplômes · Filières · Parcours lycéen
+├─ Learning Skills .... Cours · Compétences · Projets
+├─ Planning Skills .... Objectifs · Rappels · Suivi · Jalons
+└─ Safety Skills ...... Confidentialité · Vérifications · Confirmations
+
+Outils et services :
+- LLM via OpenRouter (modèles gratuits, chaîne de repli) ou Gemini (secours)
+- Internet : météo Open-Meteo/wttr.in, Wikipédia FR, sites carrières des entreprises
+- Carte : OpenStreetMap (Overpass) + MapLibre/OpenFreeMap
+- Base : SQLite auto-hébergée (comptes, état, feedback, offres entreprises)
+- Calculs : code local déterministe (budget, moyennes, matching, comparaisons)
+```
+
+Stack actuelle : Node.js + SQLite (mono-service, gratuit à exploiter). La séparation
+en modules de skills ci-dessous rend une migration future (Python/FastAPI/PostgreSQL)
+possible sans réécrire l’agent : chaque skill est une fonction pure testable.
+
+### Flux d’une demande
+1. L’interface envoie la conversation + les **données fraîches** (profil, objectifs,
+   candidatures, résumé Espace Lycéen recalculé à chaque envoi).
+2. Les **skills déterministes** sont tentés d’abord côté client (comparaison chiffrée,
+   vérification d’offre, validation d’étape, plan 3/6/12, lettre, entretien, lacunes) :
+   si un skill correspond, il **exécute** et la réponse est immédiate.
+3. Sinon, le serveur construit le prompt (contexte + éventuelles données Internet
+   directes : météo, Wikipédia), appelle le LLM avec **rejet des réponses génériques
+   hors-sujet**, et l’interface retombe sur le conseil local si tout échoue.
+
+## 3. Mémoire utilisateur
+
+- **Profil** : identité, photo, contact, ville, poste cible, salaire visé (FCFA),
+  mode de travail, diplômes, compétences, langues, expériences, formation.
+- **Budget** : transport, logement, nourriture, autres charges, personnes à charge,
+  objectif d’épargne (+ reste à vivre calculé côté serveur, jamais estimé par le LLM).
+- **Espace Lycéen** (appareil, resynchronisé entre onglets) : classe, série, ville,
+  matière forte/faible, notes par matière et coefficients (moyennes recalculées),
+  vœux post-BAC, jalons faits/restants, penchants/valeurs/style/environnement.
+- **Suivi** : objectifs (créés aussi par l’agent), candidatures, entreprises et offres
+  sauvegardées, alertes de recherche.
+- Données sensibles (salaire, charges, notes) : privées, non exposées aux autres
+  utilisateurs ; configuration IA/OAuth réservée au compte admin
+  (`krislester900@gmail.com`, `ADMIN_EMAIL`).
+
+## 4. Les 10 catégories de compétences → skills techniques
+
+| # | Catégorie | Skills techniques | État |
+|---|-----------|-------------------|------|
+| 1 | Profile Intelligence | `analyze_profile` (complétude + manques), `extract_skills` (compétences du profil), lecture diplômes/expériences, détection de compétences transférables dans les pistes | ✅ Implémenté (analyse de CV en fichier : à venir) |
+| 2 | Opportunity Intelligence | `search_companies` + `match_job` (score expliqué sur la carte), offres directes des sites carrières (`GET /api/jobs`), `verify_job_offer` | ✅ Implémenté |
+| 3 | Financial Intelligence | `calculate_net_income`, `build_monthly_budget`, `calculate_savings`, `compare_offers` (reste réel A vs B), simulation d’épargne | ✅ Implémenté (testé : 250 000/35 000/80 000 → 135 000 vs 300 000/80 000/100 000 → 120 000) |
+| 4 | Academic Intelligence | analyse notes/moyennes, portrait des penchants, `scorePistes` (série + penchants + notes), carte des écoles/universités | ✅ Implémenté |
+| 5 | Learning Intelligence | `recommend_courses` (lacunes → compétences/cours/projets ordonnés), objectifs d’apprentissage dans le suivi | ✅ Implémenté (v1 par métier) |
+| 6 | Career Strategy | `create_career_roadmap` (objectifs 3/6/12 mois créés dans le suivi), objectif salarial via le budget | ✅ Implémenté |
+| 7 | Career Documents | CV existant (3 modèles + export PDF, avec photo), `generate_cover_letter`, profil amélioré via `analyze_profile` | ✅ Implémenté |
+| 8 | Planning & Follow-up | objectifs, jalons cochables (validation par l’agent : « valide l’étape dossier »), suivi candidatures, réévaluation par les données fraîches à chaque échange | ✅ Implémenté (rappels programmés : à venir) |
+| 9 | Coaching & Communication | `simulate_interview` (5 questions + retours), préparation entretien, négociation salariale par le reste à vivre, explications des décisions et feedback constructif | ✅ Implémenté |
+| 10 | Trust & Safety | `verify_job_offer` (paiement, email gratuit, urgence, salaire disproportionné, codes Mobile Money), sources officielles uniquement, confirmation avant actions destructrices, admin-only pour la config sensible | ✅ Implémenté |
+
+### Règles de raisonnement
+1. **Répondre d’abord à la question précise** — le contexte (portrait, notes, plan)
+   n’intervient que s’il est pertinent ; réponses génériques rejetées.
+2. **Calculer, montrer le calcul** — moyennes pondérées et budget FCFA détaillés ;
+   toute moyenne fournie incohérente est recalculée et signalée.
+3. **Jamais inventer** : pas de note, date officielle, offre ou action non confirmée.
+4. **Méthode d’accompagnement** : écouter → données → calcul → petit plan daté →
+   encouragement + une question.
+5. **Santé** : information générale prudente, jamais de diagnostic ; orienter vers un
+   professionnel/adulte de confiance si signes sérieux. Idem détresse psychologique.
+6. **Questions générales** : l’agent répond comme un assistant compétent (culture,
+   météo en direct via outils, devoirs expliqués avec la méthode).
+
+## 5. Planification et suivi dans le temps
+- Objectifs créés par l’utilisateur ou par l’agent (roadmap, « ajoute objectif … »),
+  jalons du parcours lycéen cochables (y compris par l’agent), candidatures suivies.
+- À chaque conversation, l’agent relit l’état courant (données fraîches) et peut
+  réévaluer le plan : prochaines étapes restantes, écarts notes/objectifs.
+- V1 sans notifications push : le suivi se fait à l’ouverture de l’app
+  (page Suivi + Espace Lycéen). Les rappels programmés sont la prochaine étape.
+
+## 6. Autorisations et limites
+- **Actions réversibles exécutées puis annoncées** : ajout d’objectif, validation
+  d’étape, sauvegarde d’entreprise/offre.
+- **Actions sensibles** : confirmation explicite (réinitialisation « Tout effacer »).
+- **Admin uniquement** : panneau Connexion IA, détail `/api/health` (fournisseur,
+  modèles, OAuth) — compte `ADMIN_EMAIL`. Les autres utilisateurs ne voient que
+  « Mode conseil local » en cas d’erreur technique.
+- **Gratuit pour l’utilisateur** ; coûts maîtrisés côté exploitation : modèles
+  gratuits OpenRouter (repli automatique), calculs locaux, cache SQLite des offres
+  entreprises, pas de service payant requis. Seuil optionnel : 10 $ uniques de
+  crédits OpenRouter pour passer de 50 à 1 000 requêtes/jour.
+
+## 7. Tests qualité couverts
+- Comparaison A/B en FCFA avec les montants de référence (135 000 vs 120 000).
+- Détection d’offre suspecte (frais + email gratuit + salaire disproportionné).
+- Validation d’étape du plan (jalon « dossier ») dans les données lycée.
+- Simulation d’entretien (démarrage + feedback + question suivante).
+- Réponses directes : questions santé fréquentes, météo réelle, questions d’école,
+  budget avec calcul explicite, orientation avec notes/penchants.
+- Anti-régression « réponse générique » : rejet si hors-sujet (aucun mot-clé de la
+  question) ou formule template.

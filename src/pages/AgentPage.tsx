@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Profile, Goal, Application } from '../lib/types';
 import { uid } from '../lib/storage';
 import { useAuth } from '../lib/auth';
+import { executeAgentSkill } from '../lib/agentSkills';
 import { NavLink } from 'react-router-dom';
 import {
-  loadLycee, computeStats, buildPortrait, JALONS, INTERETS, VALEURS, STYLES, ENVIRONNEMENTS,
+  loadLycee, saveLycee, computeStats, buildPortrait, JALONS, INTERETS, VALEURS, STYLES, ENVIRONNEMENTS,
   moyenneSujet, fmtNote, scorePistes, type LyceeData,
 } from '../lib/lycee';
 
@@ -325,6 +326,7 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
     'Quelle orientation pour moi ?',
     'Quel temps fait-il à Abidjan ?',
     'Je stresse avant les examens',
+    'Prépare-moi à un entretien',
     'Estime mon salaire réel',
     'Comment améliorer mon CV ?',
   ].slice(0, 7);
@@ -340,6 +342,20 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
     // Données de l'Espace Lycéen (notes, plan, penchants) — l'agent s'y connecte
     let lyceeData: LyceeData | undefined;
     try { lyceeData = loadLycee(); } catch { lyceeData = undefined; }
+
+    // Skills opérationnels (code déterministe) : calculs, actions, vérifications...
+    const skill = executeAgentSkill(value, { profile, lyceeData, messages: nextMessages.slice(0, -1) });
+    if (skill) {
+      if (skill.kind === 'goals') {
+        skill.titles.forEach(title => onAddGoal({ id: uid('goal'), title, category: skill.category, status: 'todo', due: '' }));
+      }
+      if (skill.kind === 'jalon') {
+        saveLycee(skill.data);
+        setLyceeVersion(v => v + 1);
+      }
+      setMessages(m => [...m, { id: uid('m'), role: 'agent', text: skill.text }]);
+      return;
+    }
 
     // local commands first
     const local = buildReply(value, profile, goals, applications, lyceeData);
@@ -519,6 +535,8 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
                 <li>Analyser tes <strong>notes</strong> et t’aider à choisir des <strong>filières qui te ressemblent</strong> (série, penchants, valeurs)</li>
                 <li>Bâtir ton <strong>plan après le BAC</strong> à partir de tes vœux et de tes étapes</li>
                 <li>Calculer ton <strong>salaire réel</strong> en FCFA (transport, charges, épargne) en détaillant le calcul</li>
+                <li>Exécuter des <strong>skills</strong> : comparer deux offres au FCFA près, vérifier une offre suspecte, valider une étape de ton plan, créer ton plan 3/6/12 mois dans ton suivi</li>
+                <li>Rédiger ta <strong>lettre de motivation</strong>, simuler un <strong>entretien</strong> avec retours, et te recommander les <strong>compétences à acquérir</strong></li>
                 <li>T’aider pour ton <strong>CV</strong>, tes candidatures et tes <strong>objectifs</strong> (ex. « ajoute objectif budget »)</li>
                 <li>T’écouter et t’aider à gérer le <strong>stress</strong> avant les examens, par petits pas</li>
               </ul>
