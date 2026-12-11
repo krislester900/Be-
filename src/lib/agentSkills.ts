@@ -3,12 +3,13 @@
 // exécutés par du code déterministe contrôlé ; le LLM comprend, interprète
 // et explique. Ces fonctions sont testables indépendamment du modèle.
 import type { Goal, Profile } from './types';
-import { JALONS, type LyceeData } from './lycee';
+import { JALONS, computeStats, moyenneSujet, fmtNote, type LyceeData } from './lycee';
 
 export type SkillResult =
   | { kind: 'text'; text: string }
   | { kind: 'goals'; titles: string[]; category: Goal['category']; text: string }
-  | { kind: 'jalon'; data: LyceeData; text: string };
+  | { kind: 'jalon'; data: LyceeData; text: string }
+  | { kind: 'lycee'; data: LyceeData; text: string };
 
 export interface SkillContext {
   profile: Profile;
@@ -179,6 +180,7 @@ const INTERVIEW_QUESTIONS = [
   'Qu’est-ce que tu aimerais me demander sur le poste ou l’équipe ?',
 ];
 export function interviewFeedback(messages: Array<{ role: string; text: string }>): string | null {
+  if (!Array.isArray(messages)) return null;
   const lastAgent = [...messages].reverse().find(m => m.role === 'agent');
   if (!lastAgent || !/Question d['’ ]entretien/i.test(lastAgent.text)) return null;
   const lastUser = [...messages].reverse().find(m => m.role === 'user');
@@ -193,6 +195,211 @@ export function interviewFeedback(messages: Array<{ role: string; text: string }
   return `${feedback}\n\nQuestion d'entretien ${asked + 1}/${INTERVIEW_QUESTIONS.length} : ${INTERVIEW_QUESTIONS[asked]}`;
 }
 
+
+// ---------- Student Intelligence A : profil scolaire + bilan ----------
+export function parseStudentProfileText(text: string): { classe?: string; serie?: string } | null {
+  const classeMatch = text.match(/(seconde|première|premiere|terminale|6e|5e|4e|3e)/i);
+  const serieMatch = text.match(/série\s*([a-h])\b/i) || text.match(/(?:seconde|première|premiere|terminale)\s*[- ]?\s*([a-h])\b/i);
+  if (!motivationIntent(text) && !classeMatch && !serieMatch) return null;
+  const out: { classe?: string; serie?: string } = {};
+  if (classeMatch) {
+    const c = classeMatch[1].toLowerCase();
+    out.classe = c === 'premiere' ? 'Première' : c.charAt(0).toUpperCase() + c.slice(1);
+  }
+  if (serieMatch) out.serie = serieMatch[1].toUpperCase();
+  return (out.classe || out.serie) ? out : null;
+}
+function motivationIntent(text: string) { return /(profil scolaire|crée|créer|enregistre|mets à jour)/i.test(text); }
+
+export function studentReport(data: LyceeData): string {
+  const stats = computeStats(data);
+  if (!data.matieres.length && !data.classe) {
+    return `Je veux bien faire ton bilan scolaire, mais je n'ai pas encore tes données. Dans l'Espace Lycéen : indique ta classe/série, ajoute tes matières avec coefficients et notes (/20) dans « Mes notes », puis reviens — je te ferai un bilan clair : forces, difficultés, signaux à surveiller et prochain pas.`;
+  }
+  const avecMoy = data.matieres.map(m => ({ m, moy: moyenneSujet(m) })).filter(x => x.moy !== null) as Array<{ m: LyceeData['matieres'][number]; moy: number }>;
+  const forces = avecMoy.filter(x => x.moy >= 12).sort((x, y) => y.moy - x.moy).slice(0, 2);
+  const difficultes = avecMoy.filter(x => x.moy < 10).sort((x, y) => (y.m.coefficient - x.m.coefficient) || (x.moy - y.moy));
+  const baisses: string[] = [];
+  for (const m of data.matieres) {
+    if (m.valeurs.length >= 4) {
+      const half = Math.floor(m.valeurs.length / 2);
+      const d1 = m.valeurs.slice(0, half).reduce((a, b) => a + b, 0) / half;
+      const d2 = m.valeurs.slice(half).reduce((a, b) => a + b, 0) / (m.valeurs.length - half);
+      if (d2 - d1 <= -2) baisses.push(`${m.matiere} (de ${fmtNote(d1)} à ${fmtNote(d2)}/20 selon l'ordre saisi)`);
+    }
+  }
+  const signaux: string[] = [];
+  if (stats.moyenneGenerale !== null && stats.moyenneGenerale < 10) signaux.push('moyenne générale sous 10/20 pour le moment');
+  if (difficultes.filter(x => x.m.coefficient >= 3).length >= 2) signaux.push('plusieurs matières à fort coefficient sous 10/20');
+  if (baisses.length) signaux.push(`baisse récente sur : ${baisses.join(', ')}`);
+  const jalonsClasse = JALONS.filter(j => j.classes.includes('Toutes') || (data.classe && j.classes.includes(data.classe)));
+  const jalonsFaits = jalonsClasse.filter(j => data.jalonsFaits.includes(j.id)).length;
+  const lignes: string[] = [
+    `Voici ton bilan scolaire${data.classe ? ` (${data.classe}${data.serie ? ` ${data.serie}` : ''})` : ''} — à partir de tes données actuelles :`,
+    ``,
+    stats.moyenneGenerale !== null ? `• Moyenne générale pondérée : ${fmtNote(stats.moyenneGenerale)}/20` : `• Moyenne générale : pas encore de notes saisies.`,
+    ...forces.map(x => `• Force : ${x.m.matiere} (${fmtNote(x.moy)}/20, coefficient ${x.m.coefficient})`),
+    ...difficultes.slice(0, 3).map(x => `• À travailler : ${x.m.matiere} (${fmtNote(x.moy)}/20, coefficient ${x.m.coefficient})`),
+    `• Étapes du plan : ${jalonsFaits}/${jalonsClasse.length} faites`,
+    data.voeux.length ? `• Vœux après BAC : ${data.voeux.map(v => v.titre).join(' · ')}` : `• Vœux après BAC : pas encore ajoutés (page « Mon plan »).`,
+  ];
+  if (signaux.length) {
+    lignes.push(``, `Signaux à surveiller (ce ne sont pas des prédictions, juste des points d'attention) : ${signaux.join(' ; ')}. Le plus utile maintenant : un petit plan régulier sur la matière à fort coefficient la plus faible, et en parler à un enseignant si ça dure.`);
+  } else if (avecMoy.length) {
+    lignes.push(``, `Aucun signal préoccupant dans tes données actuelles : continue sur cette dynamique, matière par matière.`);
+  }
+  const priorite = difficultes[0];
+  lignes.push(``, priorite ? `Prochain pas concret : 3 courtes séances cette semaine sur ${priorite.m.matiere} en commençant par les bases du chapitre en cours, puis une auto-correction. Dis-moi « plan de révision » si tu veux le planning complet.` : `Prochain pas : consolide tes forces et choisis tes vœux dans « Mon plan après le BAC ».`);
+  return lignes.join('\n');
+}
+
+// ---------- Student Intelligence C : Exam Intelligence (BAC/BEPC) ----------
+export function revisionSchedule(data: LyceeData): string {
+  const jours = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+  const matieres = (data?.matieres || []).map(m => ({ nom: m.matiere, coef: m.coefficient || 1, moy: moyenneSujet(m) }));
+  const subjects = (matieres.length ? matieres : [
+    ...(data.matiereFaible ? [{ nom: data.matiereFaible, coef: 3, moy: 9 }] : []),
+    ...(data.matiereForte ? [{ nom: data.matiereForte, coef: 2, moy: 14 }] : []),
+    { nom: 'Mathématiques', coef: 3, moy: null as number | null },
+    { nom: 'Français', coef: 2, moy: null as number | null },
+  ]);
+  const scored = subjects.map(s => {
+    const moy = s.moy ?? 11;
+    const sessions = Math.max(1, Math.min(4, (moy < 10 ? 3 : moy < 14 ? 2 : 1) + (s.coef >= 3 ? 1 : 0)));
+    const priorite = s.coef * (15 - moy);
+    return { ...s, sessions, priorite };
+  }).sort((a, b) => b.priorite - a.priorite);
+  const plan: string[][] = jours.map(() => []);
+  // Liste de séances triées par priorité, réparties à tour de rôle lundi→samedi (dimanche = repos).
+  const seances: Array<{ nom: string; duree: number }> = [];
+  for (const s of scored) {
+    for (let i = 0; i < s.sessions; i++) seances.push({ nom: s.nom, duree: s.moy !== null && s.moy < 10 ? 60 : 45 });
+  }
+  seances.sort((a, b) => b.duree - a.duree);
+  seances.forEach((s, i) => { plan[i % 6].push(`${s.nom} ${s.duree} min`); });
+  const exam = /3e|BEPC/i.test(data.classe || '') ? 'BEPC' : 'BAC';
+  return [
+    `Voici un planning de révision réaliste pour le ${exam}, construit à partir de tes notes et coefficients :`,
+    ``,
+    ...jours.map((j, i) => plan[i].length ? `• ${j} : ${plan[i].join(' + ')}` : `• ${j} : repos / rattrapage léger`),
+    ``,
+    `Méthode par séance : exercices types d'abord, correction ensuite, puis note ce que tu as raté pour la séance suivante. Le dimanche léger sert à souffler : le sommeil consolide la mémoire.`,
+    `Dis-moi « valide l'étape bac » quand tes révisions du chapitre en cours sont terminées, je suivrai ta progression.`,
+  ].join('\n');
+}
+
+const EXAM_BANK: Record<string, Array<{ q: string; attendus: string[] }>> = {
+  'Mathématiques': [
+    { q: 'Résous 2x + 6 = 14. Quelle est la valeur de x ?', attendus: ['4'] },
+    { q: 'Calcule 15 % de 240.', attendus: ['36'] },
+    { q: 'Un rectangle mesure 12 cm sur 5 cm. Quelle est son aire ?', attendus: ['60'] },
+    { q: 'Si f(x) = 3x + 2, calcule f(4).', attendus: ['14'] },
+    { q: 'Calcule 7² + 3².', attendus: ['58'] },
+  ],
+  'SVT': [
+    { q: 'Qu’est-ce que la photosynthèse ? Donne les entrées et les produits.', attendus: ['dioxyde', 'oxygène', 'lumière', 'glucose'] },
+    { q: 'Quelle est la différence entre respiration et photosynthèse ?', attendus: ['oxygène', 'dioxyde', 'énergie', 'glucose'] },
+    { q: 'Cite deux organes du système digestif et leur rôle.', attendus: ['estomac', 'intestin', 'foie'] },
+  ],
+  'Français': [
+    { q: 'Accorde : « Les élèves (être) attentifs. » Conjugue le verbe entre parenthèses.', attendus: ['sont'] },
+    { q: 'Quelle est la nature du mot « rapidement » ? Et sa fonction ?', attendus: ['adverbe'] },
+    { q: 'Donne un synonyme de « courageux ».', attendus: ['brave', 'vaillant', 'intrépide'] },
+  ],
+  'Physique-Chimie': [
+    { q: 'Un véhicule parcourt 100 km en 2 h. Calcule sa vitesse moyenne.', attendus: ['50'] },
+    { q: 'Quelle est la formule chimique de l’eau ? Que contient une molécule d’eau ?', attendus: ['h2o', 'hydrogène', 'oxygène'] },
+    { q: 'Quelle est l’unité de la force ? Et celle de la tension ?', attendus: ['newton', 'volt'] },
+  ],
+  'Histoire-Géographie': [
+    { q: 'Quelle est la capitale politique de la Côte d’Ivoire, et quelle est sa capitale économique ?', attendus: ['yamoussoukro', 'abidjan'] },
+    { q: 'Donne deux causes de la Première Guerre mondiale.', attendus: ['alliance', 'empire', 'nationalis', 'colon'] },
+  ],
+  'default': [
+    { q: 'Calcule 15 % de 240.', attendus: ['36'] },
+    { q: 'Donne la définition de la photosynthèse en une phrase.', attendus: ['lumière', 'dioxyde', 'oxygène'] },
+    { q: 'Conjugue « être » au présent à la 3e personne du pluriel.', attendus: ['sont'] },
+  ],
+};
+function examSubject(data?: LyceeData): string {
+  if (!data) return 'default';
+  if (data.matiereFaible && EXAM_BANK[data.matiereFaible]) return data.matiereFaible;
+  const avecMoy = (data?.matieres || []).map(m => ({ m, moy: moyenneSujet(m) })).filter(x => x.moy !== null) as Array<{ m: LyceeData['matieres'][number]; moy: number }>;
+  const faible = avecMoy.sort((a, b) => a.moy - b.moy)[0];
+  if (faible && EXAM_BANK[faible.m.matiere]) return faible.m.matiere;
+  if (data.matiereForte && EXAM_BANK[data.matiereForte]) return data.matiereForte;
+  return 'default';
+}
+export function examFeedback(messages: Array<{ role: string; text: string }>): string | null {
+  if (!Array.isArray(messages)) return null;
+  const lastAgent = [...messages].reverse().find(m => m.role === 'agent');
+  const marker = lastAgent?.text.match(/Question d'examen\s*(\d+)(?:\s*\/\s*\d+)?\s*\(([^)]+)\)/i);
+  if (!marker) return null;
+  const idx = Number(marker[1]) - 1;
+  const subject = marker[2];
+  const bank = EXAM_BANK[subject] || EXAM_BANK['default'];
+  const current = bank[idx];
+  if (!current) return null;
+  const answer = stripAccents([...messages].reverse().find(m => m.role === 'user')?.text || '');
+  const ok = current.attendus.some(a => answer.includes(stripAccents(a)));
+  const verdict = ok
+    ? 'Exact, bravo ! C’est bien assimilé.'
+    : `Pas tout à fait — la réponse attendue tournait autour de : ${current.attendus.join(', ')}. Relis ce point dans ton cours, c’est exactement ce type de détail qui rapporte des points.`;
+  const next = bank[idx + 1];
+  if (!next) return `${verdict}\n\nSimulation terminée pour cette matière. Pour continuer : demande-moi une autre simulation, ou un plan de révision ciblé.`;
+  return `${verdict}\n\nQuestion d'examen ${idx + 2}/${bank.length} (${subject}) : ${next.q}`;
+}
+export function examStart(data?: LyceeData): string {
+  const subject = examSubject(data);
+  const bank = EXAM_BANK[subject] || EXAM_BANK['default'];
+  return `On simule un examen blanc en ${subject === 'default' ? 'culture générale' : subject}. Réponds simplement, je corrige après chaque question.\n\nQuestion d'examen 1/${bank.length} (${subject}) : ${bank[0].q}`;
+}
+
+// ---------- Student Intelligence D : psychopédagogie (borné, non clinique) ----------
+export function studyAdvice(data: LyceeData | undefined, text: string): string {
+  const style = data?.psycho.style || '';
+  const parStyle: Record<string, string[]> = {
+    seul: ['Travaille seul(e) avec la technique Pomodoro : 25 minutes concentré(e), 5 minutes de pause, téléphone dans une autre pièce.', 'Fais-toi des fiches courtes : une notion par fiche, avec un exemple.'],
+    equipe: ['Formez un petit groupe de révision (2-3 élèves) : chacun explique un chapitre aux autres — enseigner, c’est la meilleure façon d’apprendre.', 'Fixez des objectifs communs par séance pour garder le cap.'],
+    terrain: ['Ancre chaque notion dans du concret : schémas, manipulations, exemples de la vie quotidienne ivoirienne (marché, transport, agriculture…).', 'Fais des exercices pratiques plutôt que de longues relectures.'],
+    ecran: ['Alterne vidéos/cours courts et exercices corrigés : regarde, puis refais sans regarder.', 'Garde une playlist de révisions courtes pour tes trajets.'],
+    public: ['Récite à voix haute comme si tu expliquais à un camarade : ce qui bloque à l’oral montre ce qui n’est pas acquis.', 'Entraîne-toi avec des annales en temps limité.'],
+  };
+  const base = parStyle[style] || parStyle['seul'];
+  const lowMotivation = /plus motiv|démotiv|demotiv|je n'aime plus|j'aime plus/i.test(text);
+  return [
+    lowMotivation
+      ? `Je t’entends — perdre la motivation arrive à tout le monde, surtout quand la matière devient difficile. Ce n’est pas un défaut de caractère, c’est souvent un signal : fatigue, surcharge, ou peur de l’échec. On avance doucement :`
+      : `Voici une méthode simple et efficace, adaptée à ta façon de travailler :`,
+    ``,
+    ...base.map((b, i) => `${i + 1}) ${b}`),
+    `3) Découpe le travail : une seule notion à la fois, avec un exercice corrigé juste après.`,
+    `4) Note tes progrès chaque semaine dans « Mes notes » : voir une moyenne monter donne envie de continuer.`,
+    ``,
+    `Dis-moi ton obstacle principal — manque de temps, fatigue, écrans, peur de l’échec, ou difficulté à retenir — et je t’adapte le plan. Et si le découragement dure, parle-en à un enseignant ou au conseiller d’orientation de ton lycée : ils sont là pour ça.`,
+  ].join('\n');
+}
+
+// ---------- Student Intelligence E : transition universitaire ----------
+export function universityTransition(profile: Profile, data: LyceeData): string {
+  const voeuxData = data?.voeux || [];
+  const voeux = voeuxData.length ? voeuxData.map(v => `• ${v.titre} (${v.priorite})`).join('\n') : `• Pas encore de vœu ajouté — commence par la page « Qui es-tu ? » pour découvrir des filières qui te ressemblent, puis ajoute tes vœux dans « Mon plan ».`;
+  const budgetLines: string[] = [];
+  if (profile.housingMonthly > 0) budgetLines.push(`Logement étudiant estimé dans ton budget : ${fmt(profile.housingMonthly)}/mois`);
+  if (profile.transportMonthly > 0) budgetLines.push(`Transport estimé : ${fmt(profile.transportMonthly)}/mois`);
+  return [
+    `Préparer ton entrée à l’université, étape par étape :`,
+    ``,
+    `Tes vœux actuels :`,
+    voeux,
+    ``,
+    `Ton dossier à préparer (selon l’établissement) : relevés de notes du lycée, copie de la pièce d’identité, photos d’identité, et inscription en ligne sur le site officiel de l’université/école. Vérifie les dates officielles directement auprès de l’établissement — je ne vais pas inventer de dates.`,
+    ...(budgetLines.length ? budgetLines.map(l => `• ${l}`) : [`• Prévoyez ton budget étudiant (logement + transport + nourriture) : renseigne-le dans Profil > Budget, je calculerai ton reste à vivre.`]),
+    ``,
+    `Pendant les études, je continuerai à te suivre : chaque semestre, ajoute tes matières et notes dans « Mes notes » (même page, nouvelles matières) et demande-moi un bilan. Dis-moi « valide l’étape dossier » quand ton dossier est prêt.`,
+  ].join('\n');
+}
+
 // ---------- Orchestrateur : exécute le skill adapté à la demande ----------
 export function executeAgentSkill(text: string, ctx: SkillContext): SkillResult | null {
   const q = text;
@@ -203,6 +410,45 @@ export function executeAgentSkill(text: string, ctx: SkillContext): SkillResult 
   // Vérification d'offre suspecte
   if (/v[ée]rifie|arnaque|offre suspecte|est-ce une arnaque/i.test(q) && q.length > 25) {
     return { kind: 'text', text: verifyOffer(q) };
+  }
+
+  // Student Intelligence C : correction d'examen simulé (prioritaire si en cours)
+  const examFb = examFeedback(ctx.messages);
+  if (examFb) return { kind: 'text', text: examFb };
+
+  // Student Intelligence A : création/mise à jour du profil scolaire depuis une phrase
+  if (ctx.lyceeData && q.length <= 140) {
+    const parsed = parseStudentProfileText(q);
+    const wantsProfile = /(je suis en|en classe de|classe de|profil scolaire|crée|créer|enregistre|mets à jour)/i.test(q);
+    if (parsed && wantsProfile) {
+      const data: LyceeData = { ...ctx.lyceeData, classe: parsed.classe || ctx.lyceeData.classe, serie: parsed.serie || ctx.lyceeData.serie };
+      return { kind: 'lycee', data, text: `Profil scolaire enregistré ✅ ${data.classe ? `${data.classe}` : ''}${data.serie ? ` série ${data.serie}` : ''} — je m'appuierai dessus pour tes notes, ton plan et ton orientation. Tu peux le modifier à tout moment dans l'Espace Lycéen.` };
+    }
+  }
+
+  // Student Intelligence A : bilan scolaire (notes, difficultés, signaux prudents)
+  if (/(bilan scolaire|analyse mes notes|mes résultats|ou j'en suis|où j'en suis)/i.test(q)) {
+    return { kind: 'text', text: studentReport(ctx.lyceeData ?? ({ classe: '', serie: '', ville: '', matiereForte: '', matiereFaible: '', matieres: [], jalonsFaits: [], voeux: [], psycho: { interets: [], valeurs: [], style: '', environnement: '' } } as LyceeData)) };
+  }
+
+  // Student Intelligence C : planning de révision BAC/BEPC
+  if (/plan de révision|programme de révision|organise mes révisions|prépare.*(bac|bepc)/i.test(q)) {
+    return { kind: 'text', text: revisionSchedule(ctx.lyceeData ?? ({} as LyceeData)) };
+  }
+
+  // Student Intelligence C : démarrage d'un examen simulé
+  if (/(simule|examen blanc|entra[iî]ne.*(bac|bepc|examen))/i.test(q)) {
+    return { kind: 'text', text: examStart(ctx.lyceeData) };
+  }
+
+  // Student Intelligence D : méthodes d'étude / motivation (borné, non clinique)
+  if (/comment (bien )?réviser|méthode.*(travail|révision)|je n'arrive pas à retenir|je remets à demain|procrastine|pas concent|plus motiv|démotiv|je n'aime plus/i.test(q)) {
+    return { kind: 'text', text: studyAdvice(ctx.lyceeData, q) };
+  }
+
+  // Student Intelligence E : transition universitaire
+  if (/inscription.*université|prépare.*université|transition.*universitaire|entrer à l'université|après le bac.*inscription/i.test(q)) {
+    return { kind: 'text', text: universityTransition(ctx.profile, ctx.lyceeData ?? ({} as LyceeData)) };
   }
 
   // Validation d'étape du plan (action réelle sur les données lycéen)

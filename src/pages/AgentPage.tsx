@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Profile, Goal, Application } from '../lib/types';
 import { uid } from '../lib/storage';
 import { useAuth } from '../lib/auth';
+import { api } from '../lib/api';
 import { executeAgentSkill } from '../lib/agentSkills';
 import { NavLink } from 'react-router-dom';
 import {
@@ -312,6 +313,12 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
   const [showKey, setShowKey] = useState(false);
   const [loading, setLoading] = useState(false);
   const [pageTab, setPageTab] = useState<'discussion' | 'parametres'>('discussion');
+  const [adminStats, setAdminStats] = useState<any>(null);
+  useEffect(() => {
+    if (pageTab === 'parametres' && isAdmin) {
+      api.adminStudentStats().then(r => setAdminStats(r.stats)).catch(() => setAdminStats(null));
+    }
+  }, [pageTab, isAdmin]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = scrollRef.current;
@@ -349,7 +356,7 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
       if (skill.kind === 'goals') {
         skill.titles.forEach(title => onAddGoal({ id: uid('goal'), title, category: skill.category, status: 'todo', due: '' }));
       }
-      if (skill.kind === 'jalon') {
+      if (skill.kind === 'jalon' || skill.kind === 'lycee') {
         saveLycee(skill.data);
         setLyceeVersion(v => v + 1);
       }
@@ -507,6 +514,35 @@ export default function AgentPage({ profile, goals, applications, onAddGoal }: {
               <div className="nb-card-sm" style={{ padding: 12, boxShadow: 'none', background: '#fff' }}>
                 <div style={{ fontSize: 13, color: '#333' }}><strong>Pour activer l’IA :</strong> crée une clé gratuite sur <strong>openrouter.ai</strong>, puis mets <code>OPENROUTER_API_KEY=sk-or-...</code> dans le fichier <code>.env</code> du serveur et redémarre-le. Modèle par défaut : <code>nvidia/nemotron-3-ultra-550b-a55b:free</code> (modifiable via <code>OPENROUTER_MODEL</code>). Alternative : <code>GEMINI_API_KEY</code> (Google AI Studio).</div>
               </div>
+            </section>
+          )}
+
+          {isAdmin && (
+            <section className="nb-card" style={{ padding: 20, background: '#FFFDF0' }}>
+              <h3 style={{ margin: '0 0 4px', fontFamily: '"Wix Madefor Display",sans-serif', fontSize: 18, fontWeight: 700 }}>Population scolaire <span className="nb-tag" style={{ background: '#FFD600' }}>Admin · Agrégé</span></h3>
+              <p style={{ margin: '0 0 12px', color: '#434657', fontSize: 13 }}>Statistiques anonymisées de tous les comptes (aucun nom, aucun détail individuel). Réservé à ton compte admin.</p>
+              {adminStats ? (
+                <>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10 }}>
+                    {[
+                      ['Élèves suivis', adminStats.élèvesSuivis],
+                      ['Candidats examen', adminStats.candidatsExamen],
+                      ['Demandes d’orientation', adminStats.demandesOrientation],
+                      ['Candidatures suivies', adminStats.candidatures],
+                      ['Taux de suivi', `${adminStats.tauxSuiviPourcent} %`],
+                      ['Comptes total', adminStats.comptes],
+                    ].map(([label, val]) => (
+                      <div key={label as string} className="nb-card-sm" style={{ padding: 12, boxShadow: 'none', background: '#fff', textAlign: 'center' }}>
+                        <div style={{ fontFamily: '"Wix Madefor Display",sans-serif', fontSize: 24, fontWeight: 800 }}>{val}</div>
+                        <div style={{ fontSize: 11, fontWeight: 700, color: '#434657' }}>{label}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <p style={{ fontSize: 12, color: '#434657', margin: '10px 0 0' }}>
+                    Répartition par niveau : Seconde {adminStats.repartition.seconde} · Première {adminStats.repartition.premiere} · Terminale {adminStats.repartition.terminale} · Autre scolarité {adminStats.repartition.autreScolarite}
+                  </p>
+                </>
+              ) : <p style={{ fontSize: 13, color: '#434657', margin: 0 }}>Chargement des statistiques…</p>}
             </section>
           )}
 

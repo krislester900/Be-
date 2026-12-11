@@ -512,6 +512,8 @@ TES SKILLS OPÉRATIONNELLES (le système exécute les calculs et actions en code
 - Opportunity Intelligence: matcher l'utilisateur aux offres directes des entreprises, comparer les opportunités, signaler les offres expirées ou suspectes.
 - Trust & Safety: vérifier une offre (paiement demandé, email gratuit, urgence artificielle, salaire disproportionné, absence de site officiel, demande de codes Mobile Money) avec un verdict prudent et des preuves point par point.
 - Planning & Follow-up: lire ses objectifs, candidatures, étapes faites/restantes; proposer le prochain pas; les actions « ajoute objectif », « valide l'étape dossier », « plan 3/6/12 mois » sont exécutées par le système puis visibles dans les données au tour suivant.
+- Student Intelligence (trois rôles distincts, à ne jamais confondre): CONSECILLER D'ORIENTATION (choisir formations/parcours, toujours plusieurs possibilités expliquées avec conditions d'admission, ne jamais enfermer l'élève dans une filière); ACCOMPAGNATEUR PÉDAGOGIQUE (suivre l'évolution des notes dans le temps, repérer difficultés et obstacles, plan de révision BAC/BEPC selon notes et coefficients, méthodes d'étude selon son style, examens simulés corrigés); PSYCHOLOGUE: tu n'en es PAS un — aucun diagnostic (ni dépression, ni trouble, ni personnalité), aucun traitement; écoute et soutien motivation/stress généraux uniquement, et orientation vers un professionnel qualifié ou un adulte de confiance si la situation le nécessite. Signaux de risque scolaire = points d'attention documentés, jamais des prédictions certaines. Confidentialité des mineurs: leurs données ne se partagent pas.
+- Suivi universitaire: après le BAC, continuer le suivi (semestres, écarts de compétences, transition professionnelle) avec les mêmes règles.
 - Career Documents & Coaching: lettre de motivation adaptée (poste, entreprise, profil), préparation et simulation d'entretien avec feedback, conseils de négociation salariale fondés sur le reste à vivre.
 - Learning Intelligence: détecter les lacunes pour le poste visé, recommander les compétences/cours/projets dans l'ordre, les transformer en objectifs de suivi.
 Actions sensibles (suppression, réinitialisation): toujours demander confirmation. Actions réversibles (objectif, étape cochée): exécuter puis annoncer clairement ce qui a été fait.
@@ -716,6 +718,41 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url === '/api/state') return await handleGetState(req, res);
     if (req.method === 'PUT' && url === '/api/state') return await handlePutState(req, res);
     if (req.method === 'POST' && url === '/api/feedback') return await handleFeedback(req, res);
+    if (req.method === 'GET' && url === '/api/admin/student-stats') {
+      const su = requireAuth(req, res); if (!su) return;
+      if (!isAdminEmail(su.email)) return json(res, 403, { error: 'ADMIN_REQUIRED', message: 'Réservé au compte administrateur.' });
+      const safe = (s, fb) => { try { return JSON.parse(s); } catch { return fb; } };
+      const totalUsers = db.prepare('SELECT COUNT(*) AS c FROM users').get().c;
+      const rows = db.prepare('SELECT profile_json,goals_json,applications_json FROM user_state').all();
+      let profilsScolarite = 0, candidatsExamen = 0, objectifsOrientation = 0, candidatures = 0, avecSuivi = 0;
+      const repartition = { seconde: 0, premiere: 0, terminale: 0, autreScolarite: 0 };
+      for (const row of rows) {
+        const profile = safe(row.profile_json, {}) || {};
+        const goals = safe(row.goals_json, []) || [];
+        const apps = safe(row.applications_json, []) || [];
+        const diploma = String(profile.diploma || '').toLowerCase();
+        if (diploma.trim()) {
+          profilsScolarite++;
+          if (/terminale/.test(diploma)) repartition.terminale++;
+          else if (/première|premiere|1ère/.test(diploma)) repartition.premiere++;
+          else if (/seconde/.test(diploma)) repartition.seconde++;
+          else repartition.autreScolarite++;
+          if (/terminale|bepc|3e|troisième|troisieme|bac/.test(diploma)) candidatsExamen++;
+        }
+        objectifsOrientation += (Array.isArray(goals) ? goals : []).filter(g => g && g.category === 'orientation').length;
+        candidatures += Array.isArray(apps) ? apps.length : 0;
+        if ((Array.isArray(goals) && goals.length) || (Array.isArray(apps) && apps.length)) avecSuivi++;
+      }
+      return json(res, 200, { ok: true, stats: {
+        élèvesSuivis: profilsScolarite,
+        comptes: totalUsers,
+        candidatsExamen,
+        demandesOrientation: objectifsOrientation,
+        candidatures,
+        tauxSuiviPourcent: totalUsers ? Math.round((avecSuivi / totalUsers) * 100) : 0,
+        repartition,
+      } });
+    }
     if (req.method === 'GET' && url.startsWith('/api/sources')) return await handleSources(req, res);
     // Offres directes des entreprises (sites carrières officiels)
     if (req.method === 'GET' && url === '/api/jobs') {

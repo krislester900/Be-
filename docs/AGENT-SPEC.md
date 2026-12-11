@@ -116,7 +116,41 @@ possible sans réécrire l’agent : chaque skill est une fonction pure testable
   entreprises, pas de service payant requis. Seuil optionnel : 10 $ uniques de
   crédits OpenRouter pour passer de 50 à 1 000 requêtes/jour.
 
-## 7. Tests qualité couverts
+## 7. Student Intelligence (domaine éducation, ajouté ensuite)
+
+Trois rôles **distincts** que l’agent ne doit jamais confondre :
+- **Conseiller d’orientation** : choisir formations et parcours (plusieurs possibilités
+  expliquées + conditions d’admission, jamais une filière imposée).
+- **Accompagnateur pédagogique** : faire progresser les apprentissages (notes, méthodes,
+  révisions, examens).
+- **Psychologue scolaire** (borné) : écoute, motivation, stress d’étude — **jamais** de
+  diagnostic (dépression, trouble, personnalité), aucun traitement ; orientation vers un
+  professionnel qualifié ou un adulte de confiance dès que nécessaire.
+
+| Sous-domaine | Skills techniques | État |
+|--------------|-------------------|------|
+| A. Student Tracking | `create_student_profile` (depuis une phrase : « je suis en Terminale D » → classe/série enregistrées), `analyze_grades`, `detect_academic_difficulties`, `generate_student_report` (bilan : moyenne pondérée, forces, difficultés coef. fort, tendance par ordre de saisie), `predict_academic_risks` (signaux documentés, jamais une certitude), `track_exam_preparation`/`monitor_academic_goals` (jalons + objectifs) | ✅ v1 implémentée |
+| B. Orientation Intelligence | `analyze_student_interests`, `identify_student_strengths/preferences`, `recommend_study_paths` (`scorePistes` : série + penchants + matière forte + notes, raisons humaines qualitative), `explain_orientation_recommendations`, `build_education_roadmap` (vœux + jalons) ; `compare_university_programs` : via les raisons par filière + carte des établissements | ✅ v1 (comparaison libre de programmes : à enrichir) |
+| C. Exam Intelligence (BEPC/BAC) | `create_exam_preparation_plan` + `generate_revision_schedule` (séances hebdomadaires pondérées par coefficients et difficultés, dimanche repos), `identify_weak_subjects`/`analyze_subject_performance` (dans le bilan), `simulate_exam` (questions par matière avec corrections et questions suivantes), `track_revision_progress` (jalon « bac ») | ✅ v1 implémentée |
+| D. Learning Psychology (borné) | `identify_learning_preferences` (style déclaré), `recommend_study_methods` (adaptées au style), `support_student_motivation`/`detect_motivation_changes` (réponses sur signaux déclarés), `identify_study_obstacles` (relance par obstacle principal), `manage_study_stress` (stratégies générales), `recommend_human_support` (toujours proposé si persistant) | ✅ v1 implémentée |
+| E. University Intelligence | `prepare_professional_transition` (checklist d’inscription + budget étudiant depuis le profil), réutilisation de « Mes notes » pour le suivi par semestre, passerelle vers stages/emplois (Jobs Matches) ; `track_university_progress` dédié : prochaine étape | ◐ Partiel (v1 transition + suivi via notes/objectifs) |
+| F. Student Population Intelligence | `count_registered_students`, `segment_students_by_level`, `identify_exam_candidates`, `count_orientation_requests`, `track_student_followup_rate` — endpoint `GET /api/admin/student-stats`, **admin uniquement**, agrégé et anonymisé (aucun nom/détail individuel), carte dans Agent > Paramètres | ✅ v1 implémentée |
+
+**Protection des élèves (règles permanentes)** : consentement/encadrement pour les
+mineurs, confidentialité des notes et dossiers, séparation des accès
+(élève / parent / établissement / conseiller), statistiques agrégées anonymisées,
+interdiction d’étiquettes définitives, données de santé mentale jamais collectées
+comme de simples données de profil, orientation vers un professionnel qualifié
+en cas de difficultés sérieuses.
+
+**Vision de parcours de vie couverte** : collège/lycée (notes, intérêts, examens) →
+orientation (formations adaptées + budget) → études supérieures (suivi semestriel
+via notes/objectifs) → insertion (CV, offres directes, entretiens) → vie
+professionnelle (budget, compétences, évolution 3/6/12 mois). L’agent principal
+coordonne ; les domaines (Education / Career / Personal Development) partagent
+mémoire, sécurité et historique — sans modèle séparé par domaine.
+
+## 8. Tests qualité couverts
 - Comparaison A/B en FCFA avec les montants de référence (135 000 vs 120 000).
 - Détection d’offre suspecte (frais + email gratuit + salaire disproportionné).
 - Validation d’étape du plan (jalon « dossier ») dans les données lycée.
