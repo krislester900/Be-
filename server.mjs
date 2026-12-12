@@ -912,5 +912,5 @@ server.listen(PORT, HOST, () => {
   console.log(`IA agent: ${activeAiProvider() ? `${activeAiProvider()} / ${activeAiModel()}` : 'AUCUNE CLÉ (mode conseil local) — renseigner OPENROUTER_API_KEY dans .env'}`);
   console.log(`DB: ${path.join(DATA_DIR, 'caphorizon.db')}`);
   // Rafraîchir les offres des entreprises en arrière-plan au démarrage.
-  refreshCompanyJobs().then(s => console.log('Offres entreprises:', JSON.stringify(s))).catch(e => console.log('Offres entreprises: erreur', e?.message));
+  refreshCompanyJobs().then(s => console.log('Offres entreprises:', s.map(x => `${x.company}=${x.count}`).join(' | '))).catch(e => console.log('Offres entreprises: echec', e?.message));
 });
