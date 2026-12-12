@@ -825,6 +825,23 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url === '/api/state') return await handleGetState(req, res);
     if (req.method === 'PUT' && url === '/api/state') return await handlePutState(req, res);
     if (req.method === 'POST' && url === '/api/feedback') return await handleFeedback(req, res);
+    if (req.method === 'POST' && url === '/api/admin/backup-db') {
+      const bu = requireAuth(req, res); if (!bu) return;
+      if (!isAdminEmail(bu.email)) return json(res, 403, { error: 'ADMIN_REQUIRED', message: 'Réservé au compte administrateur.' });
+      try {
+        const dir = path.join(DATA_DIR, 'backups');
+        fs.mkdirSync(dir, { recursive: true });
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        const file = path.join(dir, `caphorizon-${stamp}.db`);
+        db.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
+        // Garder les 10 dernières sauvegardes
+        const files = fs.readdirSync(dir).filter(f => f.endsWith('.db')).sort();
+        while (files.length > 10) { try { fs.unlinkSync(path.join(dir, files.shift())); } catch {} }
+        return json(res, 200, { ok: true, file: path.basename(file), at: new Date().toISOString() });
+      } catch (e) {
+        return json(res, 500, { error: 'BACKUP_ERROR', message: String(e?.message || e) });
+      }
+    }
     if (req.method === 'GET' && url === '/api/admin/student-stats') {
       const su = requireAuth(req, res); if (!su) return;
       if (!isAdminEmail(su.email)) return json(res, 403, { error: 'ADMIN_REQUIRED', message: 'Réservé au compte administrateur.' });

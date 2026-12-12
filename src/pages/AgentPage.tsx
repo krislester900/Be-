@@ -544,6 +544,54 @@ export default function AgentPage({ profile, goals, applications, onAddGoal, cha
     } catch { return base; }
   }, [profile, lyceeVersion]);
 
+  const importRef = useRef<HTMLInputElement | null>(null);
+  const [backupMsg, setBackupMsg] = useState('');
+  function downloadFile(filename: string, text: string, mime = 'application/json') {
+    const blob = new Blob([text], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 600);
+  }
+  function exportConversationsJson() {
+    downloadFile(`caphorizon-conversations-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ app: 'CapHorizon', type: 'conversations-backup', exportedAt: new Date().toISOString(), conversations, activeId }, null, 2));
+    setBackupMsg('Sauvegarde JSON téléchargée — tu pourras la réimporter ici.');
+  }
+  function exportConversationsTxt() {
+    const txt = conversations.map(c => `=== ${c.title} (${c.updatedAt || ''}) ===\n` + c.messages.map(m => `${m.role === 'user' ? 'Vous' : 'Agent'} : ${m.text}`).join('\n\n')).join('\n\n\n');
+    downloadFile(`caphorizon-conversations-${new Date().toISOString().slice(0, 10)}.txt`, txt, 'text/plain;charset=utf-8');
+    setBackupMsg('Transcription texte téléchargée.');
+  }
+  async function importConversations(file: File | null) {
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const raw = Array.isArray(parsed) ? parsed : parsed?.conversations;
+      if (!Array.isArray(raw) || !raw.length) throw new Error('format');
+      const sanitized = raw.slice(0, 30).map((c: any) => ({
+        id: String(c?.id || uid('conv')).slice(0, 60),
+        title: String(c?.title || 'Conversation').slice(0, 80),
+        updatedAt: String(c?.updatedAt || ''),
+        messages: (Array.isArray(c?.messages) ? c.messages : []).filter((m: any) => m && (m.role === 'user' || m.role === 'agent') && typeof m.text === 'string').slice(-80).map((m: any) => ({ id: String(m.id || uid('m')).slice(0, 40), role: m.role, text: String(m.text).slice(0, 4000) })),
+      })).filter((c: any) => c.messages.length);
+      if (!sanitized.length) throw new Error('vide');
+      if (!window.confirm(`Importer ${sanitized.length} conversation(s) ? Elles remplaceront les discussions actuelles sur cet appareil et ton compte.`)) return;
+      const aid = sanitized.some(c => c.id === parsed.activeId) ? parsed.activeId : sanitized[0].id;
+      setConvState({ conversations: sanitized, activeId: aid });
+      setBackupMsg('Sauvegarde importée : tes discussions sont restaurées et synchronisées.');
+    } catch {
+      setBackupMsg('Fichier invalide : choisis une sauvegarde CapHorizon (.json) téléchargée depuis cette page.');
+    }
+  }
+  async function backupDbAdmin() {
+    try {
+      const r = await api.adminBackupDb();
+      setBackupMsg(`Base de données sauvegardée : ${r.file}`);
+    } catch {
+      setBackupMsg('Échec de la sauvegarde de la base (compte admin requis).');
+    }
+  }
+
   const pageTabBtn = (key: typeof pageTab, label: string, icon: string) => (
     <button type="button" onClick={() => setPageTab(key)} className={`nb-btn ${pageTab === key ? 'primary' : ''}`} style={{ padding: '9px 14px' }} aria-pressed={pageTab === key}>
       <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">{icon}</span>{label}
@@ -699,6 +747,20 @@ export default function AgentPage({ profile, goals, applications, onAddGoal, cha
               ) : <p style={{ fontSize: 13, color: '#434657', margin: 0 }}>Chargement des statistiques…</p>}
             </section>
           )}
+
+          <section className="nb-card" style={{ padding: 20, background: '#F2FFF8' }}>
+            <h3 style={{ margin: '0 0 4px', fontFamily: '"Wix Madefor Display",sans-serif', fontSize: 18, fontWeight: 700 }}>Sauvegarde de l’IA (conversations)</h3>
+            <p style={{ margin: '0 0 12px', color: '#434657', fontSize: 14 }}>Chaque conversation est sauvegardée automatiquement sur ton appareil <strong>et</strong> sur ton compte dans la base — tu les retrouves partout. Tu peux aussi télécharger une copie (JSON restaurable ici, ou texte lisible) :</p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <button type="button" className="nb-btn primary" style={{ padding: '9px 12px' }} onClick={exportConversationsJson}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>download</span>Télécharger (JSON)</button>
+              <button type="button" className="nb-btn" style={{ padding: '9px 12px' }} onClick={exportConversationsTxt}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>article</span>Télécharger (texte)</button>
+              <button type="button" className="nb-btn yellow" style={{ padding: '9px 12px' }} onClick={() => importRef.current?.click()}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>upload</span>Importer une sauvegarde</button>
+              <input ref={importRef} type="file" accept=".json,application/json" hidden onChange={e => { importConversations(e.target.files?.[0] || null); e.target.value = ''; }} aria-label="Importer une sauvegarde de conversations" />
+              {isAdmin && <button type="button" className="nb-btn" style={{ padding: '9px 12px' }} onClick={backupDbAdmin}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>database</span>Sauvegarder la base (admin)</button>}
+            </div>
+            {backupMsg && <p style={{ fontSize: 13, color: '#116B54', fontWeight: 700, margin: '10px 0 0' }}>{backupMsg}</p>}
+            <p style={{ fontSize: 12, color: '#434657', margin: '10px 0 0' }}>{conversations.length} conversation(s) • sauvegarde automatique à chaque message, sur l’appareil et sur le compte.</p>
+          </section>
 
           <div className="two-col">
             <section className="nb-card" style={{ padding: 20 }}>

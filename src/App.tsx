@@ -33,7 +33,7 @@ export default function App() {
     <Routes>
       <Route element={<Layout profile={state.profile} />}>
         <Route path="/" element={<Dashboard state={state} />} />
-        <Route path="/profil" element={<ProfilePage profile={state.profile} onChange={(profile) => setState(s => ({...s, profile}))} />} />
+        <Route path="/profil" element={<ProfilePage profile={state.profile} onChange={(profile) => setState(s => ({...s, profile}))} fullState={state} onStateChange={(s2) => setState(s2)} />} />
         <Route path="/cv" element={<CVBuilder profile={state.profile} cvStyle={state.cvStyle} onProfileChange={(profile)=>setState(s=>({...s, profile}))} onStyleChange={(cvStyle)=>setState(s=>({...s, cvStyle}))} />} />
         <Route path="/emploi" element={<Emploi profile={state.profile} applications={state.applications} onApplicationsChange={(applications)=>setState(s=>({...s, applications}))} />} />
         <Route path="/orientation" element={<Orientation profile={state.profile} />} />

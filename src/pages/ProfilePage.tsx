@@ -6,7 +6,7 @@ import { useAuth } from '../lib/auth';
 import NbSelect from '../components/NbSelect';
 import UserAvatar from '../components/UserAvatar';
 import { fileToAvatarDataUrl } from '../lib/photo';
-import { defaultState, clearSavedState } from '../lib/storage';
+import { defaultState, clearSavedState, type AppState } from '../lib/storage';
 
 const AVATAR_COLORS: Array<{ hex: string; nom: string }> = [
   { hex: '#0047FF', nom: 'Bleu' }, { hex: '#111111', nom: 'Noir' }, { hex: '#FF5A5F', nom: 'Corail' },
@@ -14,7 +14,7 @@ const AVATAR_COLORS: Array<{ hex: string; nom: string }> = [
 ];
 type Tab = 'profil' | 'budget' | 'comptes';
 
-export default function ProfilePage({ profile, onChange }: { profile: Profile; onChange: (p: Profile) => void }) {
+export default function ProfilePage({ profile, onChange, fullState, onStateChange }: { profile: Profile; onChange: (p: Profile) => void; fullState?: AppState | null; onStateChange?: (s: AppState) => void }) {
   const { user } = useAuth();
   const [form, setForm] = useState<Profile>(profile);
   const [saved, setSaved] = useState(false);
@@ -22,6 +22,8 @@ export default function ProfilePage({ profile, onChange }: { profile: Profile; o
   const [skillInput, setSkillInput] = useState('');
   const [tab, setTab] = useState<Tab>('profil');
   const [photoError, setPhotoError] = useState('');
+  const [backupMsg, setBackupMsg] = useState('');
+  const fullFileRef = useRef<HTMLInputElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   function set<K extends keyof Profile>(key: K, value: Profile[K]) {
@@ -57,6 +59,43 @@ export default function ProfilePage({ profile, onChange }: { profile: Profile; o
       set('avatarUrl', dataUrl);
     } catch {
       setPhotoError('Impossible de lire cette image. Essaie une autre photo.');
+    }
+  }
+
+  function downloadFullBackup() {
+    if (!fullState) return;
+    const blob = new Blob([JSON.stringify({ app: 'CapHorizon', type: 'full-backup', exportedAt: new Date().toISOString(), state: fullState }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `caphorizon-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 600);
+    setBackupMsg('Sauvegarde complète téléchargée (profil, notes, plan, conversations…).');
+  }
+  async function importFullBackup(file: File | null) {
+    if (!file || !onStateChange) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const data = parsed?.state && typeof parsed.state === 'object' ? parsed.state : parsed;
+      if (!data || typeof data.profile !== 'object') throw new Error('format');
+      if (!window.confirm('Importer cette sauvegarde complète ? Elle remplacera ton profil, tes notes, ton plan, tes candidatures et tes conversations actuels.')) return;
+      const merged: AppState = {
+        ...defaultState,
+        ...data,
+        profile: { ...defaultState.profile, ...(data.profile || {}) },
+        goals: Array.isArray(data.goals) ? data.goals : [],
+        applications: Array.isArray(data.applications) ? data.applications : [],
+        cvStyle: { ...defaultState.cvStyle, ...(data.cvStyle || {}) },
+        lycee: { ...defaultState.lycee, ...(data.lycee || {}), psycho: { ...defaultState.lycee.psycho, ...(data.lycee?.psycho || {}) } },
+        conversations: Array.isArray(data.conversations) ? data.conversations.slice(0, 30) : [],
+        activeConversationId: typeof data.activeConversationId === 'string' ? data.activeConversationId : null,
+      };
+      onStateChange(merged);
+      setForm(merged.profile);
+      setBackupMsg('Sauvegarde complète importée et synchronisée sur ton compte.');
+    } catch {
+      setBackupMsg('Fichier invalide : choisis une sauvegarde CapHorizon téléchargée depuis cette page.');
     }
   }
 
@@ -298,6 +337,19 @@ export default function ProfilePage({ profile, onChange }: { profile: Profile; o
               )}
               {!user && <p style={{ fontSize: 13, color: '#434657', margin: '12px 0 0' }}>Pas encore de compte ? <NavLink to="/connexion" style={{ textDecoration: 'underline', fontWeight: 700 }}>Créer un compte gratuit</NavLink> pour synchroniser ton profil et ta photo.</p>}
             </section>
+
+            {fullState && onStateChange && (
+              <section className="nb-card" style={{ padding: 20, background: '#F2FFF8' }}>
+                <h3 style={{ margin: '0 0 4px', fontFamily: '"Wix Madefor Display",sans-serif', fontSize: 20, fontWeight: 700 }}>Sauvegarde complète</h3>
+                <p style={{ margin: '0 0 12px', color: '#434657', fontSize: 14 }}>Télécharge tout (profil, photo, budget, notes et plan lycée, objectifs, candidatures, conversations IA) dans un fichier, et réimporte-le ici quand tu veux — sur cet appareil ou un autre.</p>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <button type="button" className="nb-btn primary" style={{ padding: '9px 12px' }} onClick={downloadFullBackup}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>download</span>Télécharger ma sauvegarde</button>
+                  <button type="button" className="nb-btn yellow" style={{ padding: '9px 12px' }} onClick={() => fullFileRef.current?.click()}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>upload</span>Importer une sauvegarde</button>
+                  <input ref={fullFileRef} type="file" accept=".json,application/json" hidden onChange={e => { importFullBackup(e.target.files?.[0] || null); e.target.value = ''; }} aria-label="Importer une sauvegarde complète" />
+                </div>
+                {backupMsg && <p style={{ fontSize: 13, color: '#116B54', fontWeight: 700, margin: '10px 0 0' }}>{backupMsg}</p>}
+              </section>
+            )}
 
             <section className="nb-card" style={{ padding: 20 }}>
               <h3 style={{ margin: '0 0 4px', fontFamily: '"Wix Madefor Display",sans-serif', fontSize: 20, fontWeight: 700 }}>Réinitialiser</h3>

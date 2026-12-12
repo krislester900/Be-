@@ -67,6 +67,11 @@ possible sans réécrire l’agent : chaque skill est une fonction pure testable
 - **Espace Lycéen** (appareil, resynchronisé entre onglets) : classe, série, ville,
   matière forte/faible, notes par matière et coefficients (moyennes recalculées),
   vœux post-BAC, jalons faits/restants, penchants/valeurs/style/environnement.
+- **Sauvegarde** : conversations IA conservées sur l’appareil + synchronisées dans la
+  base (`chat_json`) ; export/import visibles par l’utilisateur (Agent > Paramètres :
+  JSON restaurable ou transcription texte ; Profil > Comptes : sauvegarde complète
+  profil+notes+plan+conversations) ; sauvegarde de la base SQLite réservée à l’admin
+  (`POST /api/admin/backup-db`, fichiers horodatés dans `data/backups/`).
 - **Suivi** : objectifs (créés aussi par l’agent), candidatures, entreprises et offres
   sauvegardées, alertes de recherche.
 - Données sensibles (salaire, charges, notes) : privées, non exposées aux autres
