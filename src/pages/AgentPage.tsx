@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import type { Profile, Goal, Application } from '../lib/types';
 import { uid, type Conversation } from '../lib/storage';
 import { useAuth } from '../lib/auth';
@@ -27,41 +29,6 @@ function loadConvsSaved(): { conversations: Conversation[]; activeId: string | n
 function fmtFCFA(n: number) { return `${Math.round(n).toLocaleString('fr-FR')} FCFA`; }
 
 /** Mise en forme propre des réponses : titres, gras, listes — aucun symbole de code visible. */
-function renderInline(text: string, prefix: string): ReactNode[] {
-  return text.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`)/g).map((part, i) => {
-    const key = `${prefix}-${i}`;
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) return <strong key={key}>{part.slice(2, -2)}</strong>;
-    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) return <em key={key}>{part.slice(1, -1)}</em>;
-    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
-      return <code key={key} style={{ background: '#F2F0E8', border: '1.5px solid #111', borderRadius: 5, padding: '0 5px', fontFamily: '"Source Code Pro",monospace', fontSize: 12 }}>{part.slice(1, -1)}</code>;
-    }
-    return <span key={key}>{part}</span>;
-  });
-}
-function renderRich(text: string): ReactNode[] {
-  return String(text || '').split('\n').map((line, idx) => {
-    const trimmed = line.trim();
-    const key = `line-${idx}`;
-    if (!trimmed) return <div key={key} style={{ height: 6 }} />;
-    const heading = trimmed.match(/^#{1,4}\s+(.*)$/);
-    if (heading) return <div key={key} style={{ fontFamily: '"Wix Madefor Display",sans-serif', fontSize: 16, fontWeight: 800, margin: '10px 0 4px' }}>{renderInline(heading[1], key)}</div>;
-    if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
-      const cells = trimmed.slice(1, -1).split('|').map(c => c.trim());
-      if (cells.every(c => /^:?-{2,}:?$/.test(c))) return <div key={key} style={{ height: 2 }} />;
-      return (
-        <div key={key} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', borderBottom: '1px dashed #C4C5DA', padding: '3px 0' }}>
-          {cells.map((cell, ci) => <span key={ci} style={{ flex: '1 1 120px', minWidth: 0 }}>{renderInline(cell, `${key}-c${ci}`)}</span>)}
-        </div>
-      );
-    }
-    const bullet = trimmed.match(/^[-•]\s+(.*)$/);
-    if (bullet) return <div key={key} style={{ display: 'flex', gap: 8, marginLeft: 2 }}><span aria-hidden="true" style={{ fontWeight: 800 }}>•</span><span>{renderInline(bullet[1], key)}</span></div>;
-    const numbered = trimmed.match(/^(\d+)[.)]\s+(.*)$/);
-    if (numbered) return <div key={key} style={{ display: 'flex', gap: 8, marginLeft: 2 }}><span style={{ fontWeight: 800, color: '#0047FF', flexShrink: 0 }}>{numbered[1]}.</span><span>{renderInline(numbered[2], key)}</span></div>;
-    return <div key={key}>{renderInline(trimmed, key)}</div>;
-  });
-}
-
 function labelOf(list: Array<{ id: string; label: string }>, id: string) { return list.find(x => x.id === id)?.label || id; }
 
 /** Résumé structuré de l'Espace Lycéen, envoyé au serveur avec chaque question. */
@@ -730,9 +697,9 @@ export default function AgentPage({ profile, goals, applications, onAddGoal, cha
                 <div style={{
                   maxWidth: '85%', padding: '12px 14px', border: '2px solid #111', borderRadius: 12,
                   background: m.role === 'user' ? '#DDE1FF' : '#FFFFFF',
-                  boxShadow: '3px 3px 0 #111', whiteSpace: 'pre-wrap', fontSize: 14, lineHeight: '21px'
+                  boxShadow: '3px 3px 0 #111', whiteSpace: 'pre-wrap', fontSize: 14, lineHeight: '21px', fontFamily: "'Instrument Sans', sans-serif" 
                 }}>
-                  {renderRich(m.text)}
+                  <div className="md-content"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" /> }}>{m.text}</ReactMarkdown></div>
                 </div>
               </div>
             ))}

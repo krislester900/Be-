@@ -358,6 +358,29 @@ input, select, textarea { font-family: inherit; }
   .cv-mobile-hidden { display:block !important; }
 }
 
+/* Réponses du chat : rendu Markdown stylé (titres, listes, tableaux, citations) */
+.md-content { font-family: 'Instrument Sans', sans-serif; font-size: 14px; line-height: 21px; overflow-wrap: anywhere; }
+.md-content p { margin: 0 0 8px; }
+.md-content p:last-child { margin-bottom: 0; }
+.md-content h1, .md-content h2, .md-content h3, .md-content h4 { font-family: 'Wix Madefor Display', sans-serif; line-height: 1.25; margin: 12px 0 6px; }
+.md-content h1 { font-size: 18px; font-weight: 800; }
+.md-content h2 { font-size: 16px; font-weight: 800; }
+.md-content h3 { font-size: 15px; font-weight: 700; }
+.md-content h4 { font-size: 14px; font-weight: 700; }
+.md-content ul, .md-content ol { margin: 6px 0 10px; padding-left: 20px; }
+.md-content li { margin: 3px 0; }
+.md-content blockquote { margin: 8px 0; padding: 8px 12px; border-left: 4px solid var(--yellow); background: #FFFBE6; border-radius: 0 8px 8px 0; }
+.md-content blockquote p { margin: 0; }
+.md-content code { background: #F2F0E8; border: 1.5px solid #111; border-radius: 5px; padding: 0 5px; font-family: 'Source Code Pro', monospace; font-size: 12px; }
+.md-content pre { background: #111; color: #fff; border-radius: 8px; padding: 10px 12px; overflow-x: auto; margin: 8px 0; }
+.md-content pre code { background: none; border: 0; color: inherit; padding: 0; }
+.md-content table { border-collapse: collapse; margin: 8px 0; font-size: 13px; display: block; overflow-x: auto; max-width: 100%; }
+.md-content th { background: var(--yellow); border: 2px solid var(--ink); padding: 6px 8px; text-align: left; font-weight: 700; white-space: nowrap; }
+.md-content td { border: 2px solid var(--ink); padding: 6px 8px; background: #fff; }
+.md-content a { color: var(--cobalt); text-decoration: underline; font-weight: 600; }
+.md-content hr { border: 0; border-top: 2px dashed #111; margin: 12px 0; }
+.md-content strong { font-weight: 700; }
+
 /* thinking animation */
 .thinking-bubble {
   max-width: 85%;
