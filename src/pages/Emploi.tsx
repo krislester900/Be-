@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import MapView, { type MapMarker } from '../components/MapView';
 import Section from '../components/Section';
+import SchoolsSection from '../components/SchoolsSection';
 import NbSelect from '../components/NbSelect';
 import type { Profile, Application } from '../lib/types';
 import { uid } from '../lib/storage';
@@ -73,6 +74,8 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
   const [jobsSources, setJobsSources] = useState<any[]>([]);
   const [jobsLoading, setJobsLoading] = useState(false);
   const [jobsError, setJobsError] = useState('');
+  const [jobSources, setJobSources] = useState<any[]>([]);
+  useEffect(() => { api.jobSources().then(r => setJobSources(r.sources || [])).catch(() => {}); }, []);
   const [jobCompanyFilter, setJobCompanyFilter] = useState('');
   const [savedOffers, setSavedOffers] = useState<JobOffer[]>(() => loadJSON(SAVED_OFFERS_KEY, []));
   useEffect(() => { saveJSON(SAVED_OFFERS_KEY, savedOffers); }, [savedOffers]);
@@ -113,6 +116,14 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
     } finally { setJobsLoading(false); }
   }
   useEffect(() => { loadJobs(false); }, []);
+
+  function locateOnMainMap(pt: GeoPoint) {
+    setCenter(pt);
+    setCenterLabel(pt.label || '');
+    setMobileTab('carte');
+    refreshSources(pt.lat, pt.lng);
+    requestAnimationFrame(() => document.getElementById('carte-entreprises')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
 
   function scrollToOffers() {
     setMobileTab('offres');
@@ -333,7 +344,7 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
       </Section>
 
       <div className="two-col">
-        <section className={`nb-card ${mobileTab !== 'carte' ? 'mobile-section-hidden' : ''}`} style={{padding:0, overflow:'hidden'}}>
+        <section id="carte-entreprises" className={`nb-card ${mobileTab !== 'carte' ? 'mobile-section-hidden' : ''}`} style={{padding:0, overflow:'hidden', scrollMarginTop:90}}>
           <div style={{padding:'14px 16px', borderBottom:'2px solid #111', display:'flex', gap:10, flexWrap:'wrap', alignItems:'center', justifyContent:'space-between', background:'#fff'}}>
             <div>
               <div style={{fontWeight:800, fontFamily:'"Wix Madefor Display",sans-serif'}}>Entreprises réelles autour de toi</div>
@@ -557,7 +568,28 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
                 </div>
               ))}
             </div>
-          </section>
+                      <h4 style={{margin:'20px 0 4px', fontFamily:'"Wix Madefor Display",sans-serif', fontSize:16, fontWeight:700}}>Sites connectés pour tes recherches ({jobSources.length})</h4>
+            <p style={{margin:'0 0 10px', color:'#434657', fontSize:13}}>Sources consultées par le backend : flux direct quand il existe, sinon portail officiel ou site emploi ivoirien ouvert avec ta recherche pré-remplie (métier + ville ci-dessus).</p>
+            <div style={{display:'flex', flexDirection:'column', gap:6, maxHeight:300, overflow:'auto', paddingRight:4}}>
+              {jobSources.map((s: any) => {
+                const url = String(s.searchUrl || s.url).replace('{q}', encodeURIComponent(queryRole || profile.targetRole || '')).replace('{ville}', encodeURIComponent(searchCityForLinks));
+                const modeLabel = s.mode === 'flux' ? 'Flux direct' : s.mode === 'portail' ? 'Portail entreprise' : 'Site emploi';
+                return (
+                  <a key={s.name} href={url} target="_blank" rel="noreferrer" className="nb-card-sm" style={{padding:'10px 12px', boxShadow:'none', background:'#fff', display:'flex', justifyContent:'space-between', gap:10, alignItems:'center'}}>
+                    <span style={{minWidth:0}}>
+                      <strong style={{fontSize:13}}>{s.name}</strong>
+                      <span style={{display:'block', fontSize:11, color:'#434657'}}>{s.category}{s.note ? ` · ${s.note}` : ''}</span>
+                    </span>
+                    <span style={{display:'flex', gap:6, alignItems:'center', flexShrink:0}}>
+                      <span className="nb-tag" style={{background: s.mode === 'flux' ? '#CFF7EC' : '#fff'}}>{modeLabel}</span>
+                      <span className="material-symbols-outlined" style={{fontSize:18}} aria-hidden="true">open_in_new</span>
+                    </span>
+                  </a>
+                );
+              })}
+              {jobSources.length === 0 && <p style={{fontSize:13, color:'#434657', margin:0}}>Chargement des sources connectées…</p>}
+            </div>
+</section>
 
           {/* Entreprises sauvegardées */}
           <Section title="Mes entreprises sauvegardées" icon="star" className={mobileTab !== 'outils' ? 'mobile-section-hidden' : ''} right={saved.length > 0 ? <span className="nb-tag" style={{background:'#FFD600'}}>{saved.length}</span> : undefined}>
@@ -659,6 +691,10 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
             </div>
           </Section>
         </div>
+      </div>
+
+      <div className={mobileTab !== 'carte' ? 'mobile-section-hidden' : ''}>
+        <SchoolsSection profile={profile} onLocate={locateOnMainMap} />
       </div>
     </div>
   );

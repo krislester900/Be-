@@ -269,6 +269,37 @@ export function whatsappShareUrl(text: string) {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
+// --- Établissements d'enseignement supérieur de Côte d'Ivoire (publics de référence) ---
+// Sites officiels quand ils sont établis ; sinon recherche officielle via Google.
+export interface CIUniversity {
+  name: string;
+  sigle: string;
+  ville: string;
+  type: 'Université publique' | 'Grande école';
+  site?: string;
+  series: string[]; // séries de BAC principalement concernées
+  matieres: string[]; // mots-clés de matières/filières (sans accents, minuscules)
+  note: string;
+}
+
+export const CI_UNIVERSITIES: CIUniversity[] = [
+  { name: 'Université Félix Houphouët-Boigny', sigle: 'UFHB', ville: 'Abidjan (Cocody)', type: 'Université publique', site: 'https://univ-fhb.edu.ci', series: ['A1', 'A2', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], matieres: ['français', 'philosophie', 'svt', 'maths', 'économie', 'droit', 'médecine'], note: 'La référence historique : médecine, droit, sciences, économie, lettres.' },
+  { name: 'Université Nangui Abrogoua', sigle: 'UNA', ville: 'Abidjan (Abobo-Adjamé)', type: 'Université publique', site: 'https://univ-na.ci', series: ['C', 'D', 'B'], matieres: ['svt', 'maths', 'physique', 'agronomie', 'environnement'], note: 'Sciences, agronomie et environnement.' },
+  { name: 'Université Alassane Ouattara', sigle: 'UAO', ville: 'Bouaké', type: 'Université publique', site: 'https://univ-ao.edu.ci', series: ['A1', 'A2', 'B', 'C', 'D'], matieres: ['droit', 'économie', 'communication', 'français', 'histoire'], note: 'Droit, économie, communication, sciences humaines.' },
+  { name: 'Université Jean Lorougnon Guédé', sigle: 'UJLoG', ville: 'Daloa', type: 'Université publique', site: 'https://ujlog.edu.ci', series: ['B', 'D', 'A2', 'C'], matieres: ['agroforesterie', 'environnement', 'sciences sociales', 'économie', 'svt'], note: 'Agroforesterie, environnement, sciences sociales.' },
+  { name: 'Université Peleforo Gon Coulibaly', sigle: 'UPGC', ville: 'Korhogo', type: 'Université publique', site: 'https://univ-pgc.edu.ci', series: ['D', 'B', 'A2'], matieres: ['santé', 'agriculture', 'sciences sociales', 'svt'], note: 'Santé, agriculture, sciences sociales (nord du pays).' },
+  { name: 'Université de Man', sigle: 'UMan', ville: 'Man', type: 'Université publique', site: 'https://univ-man.edu.ci', series: ['C', 'D', 'B'], matieres: ['maths', 'physique', 'sciences', 'tourisme'], note: 'Sciences et formations liées à la région des montagnes.' },
+  { name: 'Université Polytechnique de San-Pédro', sigle: 'USP', ville: 'San-Pédro', type: 'Université publique', site: 'https://usp.edu.ci', series: ['C', 'D', 'E'], matieres: ['maths', 'physique', 'sciences de la mer', 'technologie'], note: 'Polytechnique, sciences et technologie (ville portuaire).' },
+  { name: 'Université de Bondoukou', sigle: 'UBKOU', ville: 'Bondoukou', type: 'Université publique', series: ['A1', 'A2', 'B', 'D'], matieres: ['lettres', 'sciences humaines', 'économie'], note: 'Université publique récente (est du pays).' },
+  { name: 'Université Virtuelle de Côte d’Ivoire', sigle: 'UVCI', ville: 'En ligne', type: 'Université publique', site: 'https://uvci.online', series: ['A1', 'A2', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], matieres: ['informatique', 'droit', 'économie', 'communication'], note: 'Formations à distance, accessible partout.' },
+  { name: 'Institut National Polytechnique Félix Houphouët-Boigny', sigle: 'INP-HB', ville: 'Yamoussoukro', type: 'Grande école', series: ['C', 'D', 'E', 'F', 'G', 'H'], matieres: ['maths', 'physique', 'ingénierie', 'agronomie'], note: 'Grande école d’ingénieurs et techniciens (classes préparatoires et cycles ingénieurs).' },
+  { name: 'École Nationale Supérieure de Statistique et d’Économie Appliquée', sigle: 'ENSA', ville: 'Yamoussoukro', type: 'Grande école', series: ['C', 'B', 'D'], matieres: ['maths', 'statistique', 'économie'], note: 'Statisticiens et économistes (INP-HB site de Yamoussoukro).' },
+  { name: 'École Normale Supérieure', sigle: 'ENS', ville: 'Abidjan', type: 'Grande école', series: ['A1', 'A2', 'B', 'C', 'D'], matieres: ['français', 'maths', 'svt', 'histoire', 'philosophie'], note: 'Formation des enseignants du secondaire.' },
+  { name: 'École Nationale d’Administration', sigle: 'ENA', ville: 'Abidjan', type: 'Grande école', series: ['A1', 'A2', 'B'], matieres: ['droit', 'économie', 'français'], note: 'Cadres de l’administration publique (concours).' },
+  { name: 'École Supérieure Africaine des Technologies de l’Information et de la Communication', sigle: 'ESATIC', ville: 'Abidjan', type: 'Grande école', series: ['A2', 'B', 'C'], matieres: ['communication', 'informatique', 'médias'], note: 'Communication et technologies de l’information.' },
+  { name: 'Institut National de Formation des Agents de Santé', sigle: 'INFAS', ville: 'Abidjan', type: 'Grande école', series: ['D', 'C'], matieres: ['svt', 'santé', 'biologie'], note: 'Formations des professionnels de santé.' },
+];
+
 // --- Entreprises ivoiriennes connectées : offres récupérées sur LEUR site
 // officiel (flux automatisé) ou lien direct vers leur page carrières. ---
 export interface CICompany {

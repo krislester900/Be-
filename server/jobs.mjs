@@ -20,8 +20,11 @@ const SOURCES = [
     source: 'Site carrières Wave',
     filterCI: true,
   },
-  // Exemples futurs (dès qu'un flux/données structurées est vérifié) :
-  // { type: 'jsonld', company: 'Nom', careersUrl: 'https://.../carrieres', source: '...' }
+  // Tentatives JSON-LD sur portails officiels : si la page expose des offres
+  // structurées JobPosting, elles sont récupérées ; sinon la source reste
+  // affichée en mode portail avec 0 offre en flux (honnête, jamais inventé).
+  { type: 'jsonld', company: 'MTN Côte d’Ivoire', careersUrl: 'https://www.mtn.ci/careers/', source: 'Site carrières MTN CI', filterCI: false },
+  { type: 'jsonld', company: 'Orange Côte d’Ivoire', careersUrl: 'https://orange.jobs/gb/en/africa-middle-east/cote-ivoire', source: 'Portail carrières Orange', filterCI: false },
 ];
 
 const CI_RE = /ivoire|abidjan|bouak|yamoussoukro|korhogo|san\s*pedro|daloa|mbatto|abengourou|bondoukou|gagnoa|soubr/i;

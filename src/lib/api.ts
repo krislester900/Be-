@@ -35,6 +35,7 @@ export const api = {
   },
   jobs: () => req<{ ok: boolean; jobs: any[]; sources: any[] }>('/api/jobs'),
   jobsRefresh: () => req<{ ok: boolean; jobs: any[]; sources: any[] }>('/api/jobs/refresh', { method: 'POST' }),
+  jobSources: () => req<{ ok: boolean; sources: any[]; summary: any; flux: any[] }>('/api/jobs/sources'),
   adminStudentStats: () => req<{ ok: boolean; stats: any }>('/api/admin/student-stats'),
   oauthStart: (provider: 'google'|'linkedin') => req<{ url: string }>(`/api/auth/${provider}`, { method: 'GET' }),
   oauthLink: (provider: 'google'|'linkedin') => req<{ url: string }>(`/api/auth/link`, { method: 'POST', body: JSON.stringify({ provider }) }),
