@@ -2,7 +2,13 @@ import type { AppState } from './storage';
 
 // Base du backend : vide = même origine (serveur local / déploiement mono-service).
 // Sur Cloudflare Pages (front seul), renseigner VITE_API_BASE=https://ton-backend… au build.
-export const API_BASE = ((import.meta.env.VITE_API_BASE as string | undefined) || '').replace(/\/$/, '');
+// Repli automatique : sur le déploiement Workers public, le backend est
+// le service Render (même si la variable de build n'a pas été prise en compte).
+const WORKERS_FALLBACK_API = 'https://be-1-3adh.onrender.com';
+export const API_BASE = (
+  (import.meta.env.VITE_API_BASE as string | undefined) ||
+  (typeof window !== 'undefined' && window.location.hostname.endsWith('.workers.dev') ? WORKERS_FALLBACK_API : '')
+).replace(/\/$/, '');
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`${API_BASE}${url}`, {
