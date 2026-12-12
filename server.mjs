@@ -408,11 +408,12 @@ async function handlePutState(req, res) {
     .map(m => ({ id: String(m.id || '').slice(0, 40), role: m.role, text: m.text.slice(0, 4000) }));
   let chatData;
   if (body.chatConversations && Array.isArray(body.chatConversations.conversations)) {
-    const conversations = body.chatConversations.conversations.slice(0, 30).map(c => ({
+    const conversations = body.chatConversations.conversations.slice(0, 60).map(c => ({
       id: String(c?.id || 'conv').slice(0, 60),
       title: String(c?.title || 'Conversation').slice(0, 80),
       updatedAt: String(c?.updatedAt || ''),
       messages: sanitizeMessages(c?.messages),
+      archived: c?.archived === true,
     }));
     chatData = { conversations, activeId: body.chatConversations.activeId || conversations[0]?.id || null };
   } else {

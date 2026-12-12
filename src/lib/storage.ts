@@ -2,7 +2,7 @@ import type { Profile, Goal, Application, CVStyle } from './types';
 import { DEFAULT_LYCEE, LYCEE_STORAGE_KEY, type LyceeData } from './lycee';
 
 export type ChatMessage = { id: string; role: 'user' | 'agent'; text: string };
-export type Conversation = { id: string; title: string; updatedAt: string; messages: ChatMessage[] };
+export type Conversation = { id: string; title: string; updatedAt: string; messages: ChatMessage[]; archived?: boolean };
 
 // v2: intentionally new key so old mock/demo data saved under v1 is discarded (empty by default)
 const KEY = 'caphorizon_v2';
@@ -91,8 +91,8 @@ export function loadState(): AppState {
           ? arr.filter((m: any) => m && (m.role === 'user' || m.role === 'agent') && typeof m.text === 'string').slice(-80)
           : [];
         if (Array.isArray(parsed.conversations) && parsed.conversations.length) {
-          return parsed.conversations.slice(0, 30).map((c: any) => ({
-            id: String(c?.id || 'conv'), title: String(c?.title || 'Conversation'), updatedAt: String(c?.updatedAt || ''), messages: cleanMsgs(c?.messages),
+          return parsed.conversations.slice(0, 60).map((c: any) => ({
+            id: String(c?.id || 'conv'), title: String(c?.title || 'Conversation'), updatedAt: String(c?.updatedAt || ''), messages: cleanMsgs(c?.messages), archived: c?.archived === true,
           }));
         }
         const legacy = cleanMsgs(parsed.chatMessages);

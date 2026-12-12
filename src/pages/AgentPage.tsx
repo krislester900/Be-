@@ -340,6 +340,7 @@ export default function AgentPage({ profile, goals, applications, onAddGoal, cha
     return { conversations: [c], activeId: c.id };
   });
   const [showConvs, setShowConvs] = useState(false);
+  const [convQuery, setConvQuery] = useState('');
   const conversations = convState.conversations;
   const activeId = convState.activeId;
   const activeConv = conversations.find(c => c.id === activeId) || conversations[0];
@@ -383,6 +384,22 @@ export default function AgentPage({ profile, goals, applications, onAddGoal, cha
       if (!rest.length) { const c = makeConv(); return { conversations: [c], activeId: c.id }; }
       return { conversations: rest, activeId: prev.activeId === id ? rest[0].id : prev.activeId };
     });
+  }
+  function archiveConversation(id: string) {
+    setConvState(prev => {
+      const mapped = prev.conversations.map(c => c.id === id ? { ...c, archived: true, updatedAt: new Date().toISOString() } : c);
+      if (prev.activeId === id) {
+        const actives = mapped.filter(c => !c.archived);
+        if (actives.length) return { conversations: mapped, activeId: actives[0].id };
+        const c = makeConv();
+        return { conversations: [c, ...mapped], activeId: c.id };
+      }
+      return { conversations: mapped, activeId: prev.activeId };
+    });
+  }
+  function unarchiveConversation(id: string) {
+    setConvState(prev => ({ conversations: prev.conversations.map(c => c.id === id ? { ...c, archived: false, updatedAt: new Date().toISOString() } : c), activeId: id }));
+    setShowConvs(true);
   }
   function clearChat() {
     if (!activeConv) return;
@@ -592,6 +609,45 @@ export default function AgentPage({ profile, goals, applications, onAddGoal, cha
     }
   }
 
+  const visibleConvs = conversations.filter(c => !c.archived);
+  const archivedConvs = conversations.filter(c => c.archived);
+  const convMatches = (c: Conversation) => {
+    const q = stripAccents(convQuery.trim());
+    if (!q) return true;
+    return stripAccents(`${c.title} ${c.messages.map(m => m.text).join(' ')}`).includes(q);
+  };
+  const filteredVisible = visibleConvs.filter(convMatches);
+  const filteredArchived = archivedConvs.filter(convMatches);
+  function renderConvRow(c: Conversation, archived: boolean) {
+    const lastUser = [...c.messages].reverse().find(m => m.role === 'user')?.text || c.messages[c.messages.length - 1]?.text || '';
+    const dateLabel = c.updatedAt && !Number.isNaN(Date.parse(c.updatedAt))
+      ? new Date(c.updatedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' · ' + new Date(c.updatedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+      : '';
+    return (
+      <div key={c.id} style={{ display: 'flex', gap: 6, alignItems: 'stretch', opacity: archived ? 0.75 : 1 }}>
+        <button type="button" onClick={() => archived ? unarchiveConversation(c.id) : setConvState(prev => ({ ...prev, activeId: c.id }))}
+          className="nb-card-sm" style={{ flex: 1, minWidth: 0, padding: '10px 12px', boxShadow: 'none', background: c.id === activeId && !archived ? '#FFFBE6' : '#fff', cursor: 'pointer', textAlign: 'left' }}
+          aria-pressed={c.id === activeId && !archived}>
+          <div style={{ fontWeight: 800, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.title}</div>
+          <div style={{ fontSize: 11, color: '#434657', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lastUser}</div>
+          {dateLabel && <div style={{ fontSize: 11, color: '#434657' }}>{dateLabel}</div>}
+        </button>
+        {archived ? (
+          <button type="button" className="icon-btn" style={{ width: 38, boxShadow: 'none', flexShrink: 0 }} aria-label={`Restaurer la conversation ${c.title}`} title="Restaurer" onClick={() => unarchiveConversation(c.id)}>
+            <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">unarchive</span>
+          </button>
+        ) : (
+          <button type="button" className="icon-btn" style={{ width: 38, boxShadow: 'none', flexShrink: 0 }} aria-label={`Archiver la conversation ${c.title}`} title="Archiver" onClick={() => archiveConversation(c.id)}>
+            <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">archive</span>
+          </button>
+        )}
+        <button type="button" className="icon-btn" style={{ width: 38, boxShadow: 'none', flexShrink: 0, color: '#BA1A1A' }} aria-label={`Supprimer la conversation ${c.title}`} onClick={() => deleteConversation(c.id)}>
+          <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">delete</span>
+        </button>
+      </div>
+    );
+  }
+
   const pageTabBtn = (key: typeof pageTab, label: string, icon: string) => (
     <button type="button" onClick={() => setPageTab(key)} className={`nb-btn ${pageTab === key ? 'primary' : ''}`} style={{ padding: '9px 14px' }} aria-pressed={pageTab === key}>
       <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">{icon}</span>{label}
@@ -615,7 +671,7 @@ export default function AgentPage({ profile, goals, applications, onAddGoal, cha
         <>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <button type="button" className={`nb-btn ${showConvs ? 'primary' : ''}`} style={{ padding: '9px 12px' }} onClick={() => setShowConvs(v => !v)} aria-expanded={showConvs}>
-            <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">history</span>Conversations ({conversations.length})
+            <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">history</span>Conversations ({visibleConvs.length})
           </button>
           <button type="button" className="nb-btn yellow" style={{ padding: '9px 12px' }} onClick={newConversation}>
             <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">add</span>Nouvelle discussion
@@ -626,27 +682,19 @@ export default function AgentPage({ profile, goals, applications, onAddGoal, cha
         {showConvs && (
           <aside className="nb-card" style={{ padding: 14, flex: '1 1 250px', maxWidth: 340, display: 'flex', flexDirection: 'column', gap: 8 }} aria-label="Anciennes conversations">
             <div style={{ fontWeight: 800, fontSize: 14 }}>Tes discussions</div>
-            {conversations.map(c => {
-              const lastUser = [...c.messages].reverse().find(m => m.role === 'user')?.text || c.messages[c.messages.length - 1]?.text || '';
-              const dateLabel = c.updatedAt && !Number.isNaN(Date.parse(c.updatedAt))
-                ? new Date(c.updatedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' · ' + new Date(c.updatedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-                : '';
-              return (
-                <div key={c.id} style={{ display: 'flex', gap: 6, alignItems: 'stretch' }}>
-                  <button type="button" onClick={() => setConvState(prev => ({ ...prev, activeId: c.id }))}
-                    className="nb-card-sm" style={{ flex: 1, minWidth: 0, padding: '10px 12px', boxShadow: 'none', background: c.id === activeId ? '#FFFBE6' : '#fff', cursor: 'pointer', textAlign: 'left' }}
-                    aria-pressed={c.id === activeId}>
-                    <div style={{ fontWeight: 800, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.title}</div>
-                    <div style={{ fontSize: 11, color: '#434657', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lastUser}</div>
-                    {dateLabel && <div style={{ fontSize: 11, color: '#434657' }}>{dateLabel}</div>}
-                  </button>
-                  <button type="button" className="icon-btn" style={{ width: 38, boxShadow: 'none', flexShrink: 0, color: '#BA1A1A' }} aria-label={`Supprimer la conversation ${c.title}`} onClick={() => deleteConversation(c.id)}>
-                    <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">delete</span>
-                  </button>
+            <input className="nb-input" value={convQuery} onChange={e => setConvQuery(e.target.value)} placeholder="Rechercher une discussion…" aria-label="Rechercher une discussion" style={{ padding: '9px 12px' }} />
+            {filteredVisible.map(c => renderConvRow(c, false))}
+            {filteredVisible.length === 0 && <p style={{ fontSize: 13, color: '#434657', margin: 0 }}>{convQuery ? 'Aucune discussion ne correspond à ta recherche.' : 'Aucune discussion pour le moment.'}</p>}
+            {archivedConvs.length > 0 && (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10, fontWeight: 800, fontSize: 13 }}>
+                  <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">archive</span>Archives ({archivedConvs.length})
                 </div>
-              );
-            })}
-            {conversations.length === 0 && <p style={{ fontSize: 13, color: '#434657', margin: 0 }}>Aucune discussion pour le moment.</p>}
+                {filteredArchived.map(c => renderConvRow(c, true))}
+                {filteredArchived.length === 0 && convQuery && <p style={{ fontSize: 12, color: '#434657', margin: 0 }}>Aucune archive ne correspond à ta recherche.</p>}
+                <p style={{ fontSize: 11, color: '#434657', margin: 0 }}>Les discussions archivées sont conservées dans ta sauvegarde, hors de la liste principale. Restaure-les quand tu veux.</p>
+              </>
+            )}
           </aside>
         )}
         <section className="nb-card agent-chat agent-chat-full" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: '2 1 420px', minWidth: 0 }} aria-label="Conversation avec l'agent">
@@ -659,6 +707,9 @@ export default function AgentPage({ profile, goals, applications, onAddGoal, cha
               <div style={{ fontSize: 12, color: '#434657', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Orientation · Notes · Plan après BAC · Budget · Questions générales</div>
             </div>
             <span className="nb-tag" style={{ background: '#CFF7EC', marginLeft: 'auto', whiteSpace: 'nowrap' }}>En ligne</span>
+            <button type="button" className="icon-btn" style={{ width: 36, height: 36, boxShadow: 'none', flexShrink: 0 }} aria-label="Archiver la conversation" title="Archiver la conversation" onClick={() => activeConv && archiveConversation(activeConv.id)}>
+              <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">archive</span>
+            </button>
             <button type="button" className="icon-btn" style={{ width: 36, height: 36, boxShadow: 'none', flexShrink: 0 }} aria-label="Effacer la conversation" title="Effacer la conversation" onClick={clearChat}>
               <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">delete_sweep</span>
             </button>
