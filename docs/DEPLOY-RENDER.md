@@ -15,7 +15,7 @@ Le blueprint est déjà dans le dépôt : `render.yaml` (service `caphorizon`).
    - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` : depuis ton fichier JSON Google
    - `APP_URL` et `OAUTH_REDIRECT_BASE` : laisse vide pour l’instant, étape 2
    - `LINKEDIN_CLIENT_ID/SECRET` : laisse vide (optionnel)
-4. Attends le premier déploiement (build `npm install && npm run build`, démarrage `node server.mjs`)
+4. Attends le premier déploiement (build `npm install --include=dev && npm run build`, démarrage `node server.mjs`)
 
 ## 2. Brancher l’adresse fixe du backend
 Render affiche l’URL du service, format `https://caphorizon-xxxx.onrender.com`.
@@ -59,7 +59,7 @@ Le dépôt est public (accessible sans authentification). Dans Render :
 `https://github.com/krislester900/Be-.git`
 puis réglages :
 - Branch : `main` · Root Directory : *(vide)*
-- Build Command : `npm install && npm run build`
+- Build Command : `npm install --include=dev && npm run build`
 - Start Command : `node server.mjs`
 - Plan : Free · Health Check Path : `/api/health`
 - Variables d’environnement : celles du `render.yaml` (secrets à coller :
