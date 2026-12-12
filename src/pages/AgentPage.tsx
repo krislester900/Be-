@@ -45,6 +45,15 @@ function renderRich(text: string): ReactNode[] {
     if (!trimmed) return <div key={key} style={{ height: 6 }} />;
     const heading = trimmed.match(/^#{1,4}\s+(.*)$/);
     if (heading) return <div key={key} style={{ fontFamily: '"Wix Madefor Display",sans-serif', fontSize: 16, fontWeight: 800, margin: '10px 0 4px' }}>{renderInline(heading[1], key)}</div>;
+    if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+      const cells = trimmed.slice(1, -1).split('|').map(c => c.trim());
+      if (cells.every(c => /^:?-{2,}:?$/.test(c))) return <div key={key} style={{ height: 2 }} />;
+      return (
+        <div key={key} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', borderBottom: '1px dashed #C4C5DA', padding: '3px 0' }}>
+          {cells.map((cell, ci) => <span key={ci} style={{ flex: '1 1 120px', minWidth: 0 }}>{renderInline(cell, `${key}-c${ci}`)}</span>)}
+        </div>
+      );
+    }
     const bullet = trimmed.match(/^[-•]\s+(.*)$/);
     if (bullet) return <div key={key} style={{ display: 'flex', gap: 8, marginLeft: 2 }}><span aria-hidden="true" style={{ fontWeight: 800 }}>•</span><span>{renderInline(bullet[1], key)}</span></div>;
     const numbered = trimmed.match(/^(\d+)[.)]\s+(.*)$/);
