@@ -41,3 +41,32 @@ Render affiche l’URL du service, format `https://caphorizon-xxxx.onrender.com`
 - **Disque éphémère** (`DATA_DIR=/tmp/caphorizon-data` dans le blueprint) : les comptes/données SQLite sont perdus à chaque redéploiement/redémarrage du service gratuit. Parfait pour valider le bouton Google ; pour des données durables, passer à un plan payant avec disque persistant (pointer `DATA_DIR` dessus) ou migrer vers Cloudflare D1.
 
 Le tunnel téléphone (`scripts/start-tunnel.sh`) reste un dépannage temporaire uniquement.
+
+## Si la connexion GitHub échoue pendant la création du Blueprint (404 / auth)
+Causes fréquentes :
+- L’application GitHub de Render n’est pas installée sur le dépôt `Be-`
+  (Render répond alors « repo not found » / 404).
+- Popup ou cookies tiers bloqués par le navigateur (Brave : bouclier actif).
+- Session GitHub ouverte sur un autre compte que `krislester900`.
+
+Correctif auth : installe l’app GitHub de Render en sélectionnant
+**uniquement** le dépôt `Be-`, désactive les boucliers Brave sur
+`render.com` et `github.com`, autorise les popups, puis relance le Blueprint.
+
+### Contournement sans connexion GitHub : « Public Git repository »
+Le dépôt est public (accessible sans authentification). Dans Render :
+**New → Web Service → Public Git repository**, URL :
+`https://github.com/krislester900/Be-.git`
+puis réglages :
+- Branch : `main` · Root Directory : *(vide)*
+- Build Command : `npm install && npm run build`
+- Start Command : `node server.mjs`
+- Plan : Free · Health Check Path : `/api/health`
+- Variables d’environnement : celles du `render.yaml` (secrets à coller :
+  `OPENROUTER_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` ;
+  `NODE_VERSION=24`, `DATA_DIR=/tmp/caphorizon-data`, `NODE_ENV=production`,
+  `ADMIN_EMAIL`, `OPENROUTER_MODEL`, `AI_PROVIDER=auto`,
+  `CORS_ORIGIN=https://caphorizon.krislester900.workers.dev`)
+
+Limite : pas de redéploiement automatique à chaque push (bouton
+*Manual Deploy*), suffisant pour tester et faire fonctionner le bouton Google.
