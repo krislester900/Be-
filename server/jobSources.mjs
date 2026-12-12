@@ -20,7 +20,7 @@ export const JOB_SOURCES = [
   { name: 'Emploi.gouv.ci', category: 'Public & jeunes', url: 'https://emploi.gouv.ci/', mode: 'site-emploi', note: 'Portail public de l’emploi en Côte d’Ivoire' },
   { name: 'Agence Emploi Jeunes', category: 'Public & jeunes', url: 'https://agenceemploijeunes.ci/', mode: 'site-emploi', note: 'Insertion des jeunes : stages, formations, emploi' },
   { name: 'LinkedIn Jobs (Côte d’Ivoire)', category: 'Site emploi CI', url: 'https://www.linkedin.com/jobs/search/?location=C%C3%B4te%20d%27Ivoire', searchUrl: 'https://www.linkedin.com/jobs/search/?keywords={q}&location=C%C3%B4te%20d%27Ivoire', mode: 'site-emploi', note: 'Cadres, tech, banque, ingénierie' },
-  { name: 'Indeed Côte d’Ivoire', category: 'Site emploi CI', url: 'https://ci.indeed.com/', mode: 'site-emploi', note: 'Agrégateur d’offres locales et internationales' },
+  { name: 'Indeed (Côte d’Ivoire)', category: 'Site emploi CI', url: 'https://www.indeed.com/jobs?l=C%C3%B4te+d%27Ivoire', searchUrl: 'https://www.indeed.com/jobs?q={q}&l=C%C3%B4te+d%27Ivoire', mode: 'site-emploi', note: 'Agrégateur d’offres locales et internationales' },
   { name: 'ReKrute', category: 'Site emploi CI', url: 'https://www.rekrute.com/', mode: 'site-emploi', note: 'Recrutement Afrique francophone' },
 
   // ---------- Grandes entreprises : portails carrières officiels ----------
@@ -30,7 +30,7 @@ export const JOB_SOURCES = [
   { name: 'Djamo', category: 'Banque & Finance', url: 'https://djamo.com/', mode: 'portail', note: 'Fintech ivoirienne (compte courant, carte)' },
   { name: 'Société Générale Côte d’Ivoire', category: 'Banque & Finance', url: 'https://careers.societegenerale.com/rechercher', mode: 'portail', note: 'Portail carrières groupe (banque, services, Abidjan/Korhogo…)' },
   { name: 'Ecobank', category: 'Banque & Finance', url: 'https://www.ecobank.com/', mode: 'portail', note: 'Groupe bancaire panafricain, présence CI' },
-  { name: 'NSIA Banque', category: 'Banque & Finance', url: 'https://www.nsia-banque.com/', mode: 'portail', note: 'Banque et assurances NSIA (CI)' },
+  { name: 'NSIA (Banque & Assurances)', category: 'Banque & Finance', url: 'https://www.nsia.com/', mode: 'portail', note: 'Groupe NSIA — banque et assurances en Côte d’Ivoire (domaine nsia-banque.com injoignable depuis cet environnement, vérifié)' },
   { name: 'SIB (Attijariwafa)', category: 'Banque & Finance', url: 'https://www.sib.ci/', mode: 'portail', note: 'Société Ivoirienne de Banque' },
   { name: 'Banque Atlantique', category: 'Banque & Finance', url: 'https://www.banqueatlantique.com/', mode: 'portail', note: 'Banque régionale, agences en CI' },
   { name: 'Prosuma', category: 'Distribution', url: 'https://www.prosuma.ci/', mode: 'portail', note: 'Distribution (Carrefour CI, King Cash…) : recrutement terrain et siège' },
@@ -47,6 +47,20 @@ export const JOB_SOURCES = [
   { name: 'Julaya', category: 'Télécoms & Tech', url: 'https://www.julaya.com/', mode: 'portail', note: 'Fintech/paiements B2B (Abidjan)' },
   { name: 'ManJaa', category: 'Télécoms & Tech', url: 'https://manjaa.com/', mode: 'portail', note: 'Startup tech ivoirienne (mobilité/services)' },
   { name: 'Société des Ciments de Côte d’Ivoire (SCCI)', category: 'Industrie & Agro', url: 'https://www.scci.ci/', mode: 'portail', note: 'Cimenterie et matériaux (Abidjan, Soubré)' },
+  { name: 'Optioncarriere Côte d’Ivoire', category: 'Site emploi CI', url: 'https://www.optioncarriere.ci/', mode: 'site-emploi', note: 'Agrégateur d’annonces d’emploi ivoiriennes' },
+  { name: 'FaroJob', category: 'Site emploi CI', url: 'https://farojob.net/', mode: 'site-emploi', note: 'Jeunes diplômés : stages et premiers emplois' },
+  { name: 'MonCV225', category: 'Site emploi CI', url: 'https://moncv225.com/', mode: 'site-emploi', note: 'Conseils CV et recherche d’emploi en Côte d’Ivoire (vérifié HTTP 200)' },
+  { name: 'Glassdoor', category: 'Site emploi CI', url: 'https://www.glassdoor.fr/', searchUrl: 'https://www.glassdoor.fr/Emplois/{q}-emploi.htm', mode: 'site-emploi', note: 'Salaires et avis entreprises (multinationales en CI)' },
+  { name: 'Malt (freelance)', category: 'Site emploi CI', url: 'https://www.malt.fr/', searchUrl: 'https://www.malt.fr/search?query={q}', mode: 'site-emploi', note: 'Missions freelance tech et conseil' },
+  { name: 'Monster', category: 'Site emploi CI', url: 'https://www.monster.fr/', mode: 'site-emploi', note: 'Plateforme emploi historique (Europe/Afrique)' },
+  { name: 'SUNU Assurances', category: 'Banque & Finance', url: 'https://www.sunu-group.com/', mode: 'portail', note: 'Assurances (présence en Côte d’Ivoire)' },
+  { name: 'Bridge Bank Group', category: 'Banque & Finance', url: 'https://www.bridgebankgroup.com/', mode: 'portail', note: 'Banque de proximité en Côte d’Ivoire' },
+  { name: 'Endeavour Mining', category: 'Industrie & Agro', url: 'https://www.endeavourmining.com/', mode: 'portail', note: 'Mines d’or en Côte d’Ivoire (groupe minier)' },
+  { name: 'Canal+ (groupe)', category: 'Télécoms & Tech', url: 'https://www.canalplus.com/', mode: 'portail', note: 'Médias et divertissement — carrières via le groupe (sous-domaine carrières injoignable depuis cet environnement, vérifié)' },
+  { name: 'Petroci', category: 'Énergie', url: 'https://www.petroci.ci/', mode: 'portail', note: 'Société nationale d’opérations pétrolières de Côte d’Ivoire' },
+  { name: 'Colas (groupe)', category: 'Industrie & Agro', url: 'https://www.colas.com/', mode: 'portail', note: 'Travaux publics et routes — présence CI via le groupe (domaine .ci injoignable depuis cet environnement, vérifié)' },
+  { name: 'Eiffage', category: 'Industrie & Agro', url: 'https://www.eiffage.com/', mode: 'portail', note: 'Construction et infrastructures (groupe, présence CI)' },
+  { name: 'KPMG Côte d’Ivoire', category: 'Banque & Finance', url: 'https://kpmg.com/ci/fr/home.html', mode: 'portail', note: 'Audit et conseil (bureau d’Abidjan)' },
 ];
 
 export function jobSourcesSummary() {
