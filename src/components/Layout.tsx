@@ -14,6 +14,7 @@ const nav = [
   { to: '/lycee', icon: 'school', label: 'Espace Lycéen', section: 'Mon espace' },
   { to: '/emploi', icon: 'work', label: 'Jobs Matches CI', section: 'Trouver ma voie' },
   { to: '/orientation', icon: 'explore', label: 'Orientation & Écoles', section: 'Trouver ma voie' },
+  { to: '/etablissements', icon: 'account_balance', label: 'Universités & Lycées', section: 'Trouver ma voie' },
   { to: '/agent', icon: 'smart_toy', label: 'Agent IA', section: 'Trouver ma voie' },
   { to: '/feedback', icon: 'rate_review', label: 'Feedback', section: 'Trouver ma voie' },
 ];
@@ -35,6 +36,9 @@ function titleFor(path: string) {
   if (path.startsWith('/lycee/notes')) return 'Mes notes — Lycéen';
   if (path.startsWith('/lycee/plans')) return 'Mon plan après le BAC';
   if (path.startsWith('/lycee/profil')) return 'Qui es-tu ? Tes penchants';
+  if (path.startsWith('/universites')) return 'Recherche Université';
+  if (path.startsWith('/lycees')) return 'Recherche Lycée';
+  if (path.startsWith('/etablissements')) return 'Universités & Lycées';
   if (path.startsWith('/lycee')) return 'Espace Lycéen';
   if (path.startsWith('/agent')) return 'Agent IA — Conseiller';
   if (path.startsWith('/suivi')) return 'Mon suivi';

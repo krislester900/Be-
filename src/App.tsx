@@ -14,6 +14,9 @@ import LyceePage from './pages/LyceePage';
 import LyceeNotesPage from './pages/LyceeNotesPage';
 import LyceePlansPage from './pages/LyceePlansPage';
 import LyceeProfilPage from './pages/LyceeProfilPage';
+import EtablissementsPage from './pages/EtablissementsPage';
+import UniversitesPage from './pages/UniversitesPage';
+import LyceesSearchPage from './pages/LyceesSearchPage';
 import { useAppState } from './hooks/useAppState';
 import { useAuth } from './lib/auth';
 import LoadingPage from './components/LoadingPage';
@@ -41,6 +44,9 @@ export default function App() {
         <Route path="/lycee/notes" element={<LyceeNotesPage profile={state.profile} onProfileChange={(profile) => setState(s => ({...s, profile}))} />} />
         <Route path="/lycee/plans" element={<LyceePlansPage profile={state.profile} onProfileChange={(profile) => setState(s => ({...s, profile}))} onAddGoal={(goal) => setState(s => ({...s, goals:[goal, ...s.goals]}))} />} />
         <Route path="/lycee/profil" element={<LyceeProfilPage profile={state.profile} onProfileChange={(profile) => setState(s => ({...s, profile}))} onAddGoal={(goal) => setState(s => ({...s, goals:[goal, ...s.goals]}))} />} />
+                <Route path="/etablissements" element={<EtablissementsPage profile={state.profile} />} />
+        <Route path="/universites" element={<UniversitesPage profile={state.profile} />} />
+        <Route path="/lycees" element={<LyceesSearchPage profile={state.profile} />} />
         <Route path="/agent" element={<AgentPage profile={state.profile} goals={state.goals} applications={state.applications} onAddGoal={(goal)=>setState(s=>({...s, goals:[goal, ...s.goals]}))} chatConversations={{ conversations: state.conversations, activeId: state.activeConversationId }} onConversationsChange={(conversations, activeConversationId) => setState(s => ({...s, conversations, activeConversationId}))} />} />
         <Route path="/suivi" element={<Suivi goals={state.goals} applications={state.applications} onGoalsChange={(goals)=>setState(s=>({...s, goals}))} onApplicationsChange={(applications)=>setState(s=>({...s, applications}))} />} />
         <Route path="/connexion" element={<AuthPage profile={state.profile} />} />

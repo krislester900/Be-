@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import MapView, { type MapMarker } from '../components/MapView';
 import Section from '../components/Section';
-import SchoolsSection from '../components/SchoolsSection';
 import NbSelect from '../components/NbSelect';
 import type { Profile, Application } from '../lib/types';
 import { uid } from '../lib/storage';
@@ -116,14 +115,6 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
     } finally { setJobsLoading(false); }
   }
   useEffect(() => { loadJobs(false); }, []);
-
-  function locateOnMainMap(pt: GeoPoint) {
-    setCenter(pt);
-    setCenterLabel(pt.label || '');
-    setMobileTab('carte');
-    refreshSources(pt.lat, pt.lng);
-    requestAnimationFrame(() => document.getElementById('carte-entreprises')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-  }
 
   function scrollToOffers() {
     setMobileTab('offres');
@@ -694,7 +685,14 @@ export default function Emploi({ profile, applications, onApplicationsChange }: 
       </div>
 
       <div className={mobileTab !== 'carte' ? 'mobile-section-hidden' : ''}>
-        <SchoolsSection profile={profile} onLocate={locateOnMainMap} />
+        <section className="nb-card" style={{ padding: 20 }}>
+          <h3 style={{ margin: '0 0 4px', fontFamily: '"Wix Madefor Display",sans-serif', fontSize: 20, fontWeight: 700 }}>Universités & Lycées — Côte d’Ivoire</h3>
+          <p style={{ margin: '0 0 14px', color: '#434657', fontSize: 14 }}>Pages dédiées avec leur propre carte : après le BAC (universités et grandes écoles filtrées par série, ville et notes), ou après la 3ᵉ (lycées autour de chez toi).</p>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <NavLink to="/universites" className="nb-btn primary" style={{ padding: '9px 12px' }}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>account_balance</span>Rechercher une université</NavLink>
+            <NavLink to="/lycees" className="nb-btn yellow" style={{ padding: '9px 12px' }}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>school</span>Rechercher un lycée</NavLink>
+          </div>
+        </section>
       </div>
     </div>
   );

@@ -129,6 +129,7 @@ export default function Orientation({ profile }: { profile: Profile }) {
           <p className="section-sub">Des pistes adaptées à <strong>toi</strong> (goûts, aptitudes, but) — pas seulement aux notes. Et des établissements réels autour de toi.</p>
         </div>
         <div className="head-actions">
+          <NavLink to="/etablissements" className="nb-btn"><span className="material-symbols-outlined" style={{fontSize:18}}>account_balance</span>Universités & Lycées</NavLink>
           <NavLink to="/lycee" className="nb-btn"><span className="material-symbols-outlined" style={{fontSize:18}}>school</span>Espace Lycéen</NavLink>
           <button className="nb-btn yellow" onClick={()=>{ setShow(true); document.getElementById('pistes-recommandees')?.scrollIntoView({behavior:'smooth', block:'start'}); }}><span className="material-symbols-outlined" style={{fontSize:18}}>auto_awesome</span>Voir mes recommandations</button>
         </div>
