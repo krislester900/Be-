@@ -1,7 +1,11 @@
 import type { AppState } from './storage';
 
+// Base du backend : vide = même origine (serveur local / déploiement mono-service).
+// Sur Cloudflare Pages (front seul), renseigner VITE_API_BASE=https://ton-backend… au build.
+export const API_BASE = ((import.meta.env.VITE_API_BASE as string | undefined) || '').replace(/\/$/, '');
+
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(url, {
+  const r = await fetch(`${API_BASE}${url}`, {
     headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
     credentials: 'include',
     ...init,

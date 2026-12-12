@@ -4,7 +4,7 @@ import remarkGfm from 'remark-gfm';
 import type { Profile, Goal, Application } from '../lib/types';
 import { uid, type Conversation } from '../lib/storage';
 import { useAuth } from '../lib/auth';
-import { api } from '../lib/api';
+import { api, API_BASE } from '../lib/api';
 import { executeAgentSkill } from '../lib/agentSkills';
 import { NavLink } from 'react-router-dom';
 import {
@@ -480,7 +480,7 @@ export default function AgentPage({ profile, goals, applications, onAddGoal, cha
     const ctrl = new AbortController();
     const fetchTimer = setTimeout(() => ctrl.abort(), 75000);
     try {
-      const r = await fetch('/api/chat', {
+      const r = await fetch(`${API_BASE}/api/chat`, {
         method: 'POST',
         signal: ctrl.signal,
         headers: { 'Content-Type': 'application/json' },
