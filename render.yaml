@@ -1,0 +1,43 @@
+# Blueprint Render — backend CapHorizon (option stable pour le bouton Google public)
+# Usage : Render Dashboard → New → Blueprint → sélectionne ce dépôt.
+# Rend les variables sync:false à renseigner dans le dashboard.
+# Attention plan gratuit : le disque est éphémère (DATA_DIR sur /tmp).
+# Les comptes/données SQLite sont perdus lors d'un redéploiement ou redémarrage
+# du service gratuit. Pour des données durables, passer à un plan payant
+# avec disque persistant et pointer DATA_DIR dessus.
+services:
+  - type: web
+    name: caphorizon
+    env: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: node server.mjs
+    healthCheckPath: /api/health
+    envVarScopes: []
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /tmp/caphorizon-data
+      - key: ADMIN_EMAIL
+        value: krislester900@gmail.com
+      - key: OPENROUTER_MODEL
+        value: nvidia/nemotron-3-ultra-550b-a55b:free
+      - key: AI_PROVIDER
+        value: auto
+      - key: CORS_ORIGIN
+        value: https://caphorizon.krislester900.workers.dev
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: LINKEDIN_CLIENT_ID
+        sync: false
+      - key: LINKEDIN_CLIENT_SECRET
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: OAUTH_REDIRECT_BASE
+        sync: false
