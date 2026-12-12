@@ -37,11 +37,15 @@ export default function AuthPage({ profile }: { profile?: Profile }) {
 
   async function startOAuth(provider: 'google'|'linkedin') {
     setLoading(true); setErr('');
+    const label = provider === 'google' ? 'Google' : 'LinkedIn';
     try {
       const { url } = await api.oauthStart(provider);
+      if (!url) throw new Error('BACKEND_UNREACHABLE');
       window.location.href = url;
     } catch (e: any) {
-      setErr(e?.message || 'Erreur OAuth');
+      setErr(e?.message === 'BACKEND_UNREACHABLE'
+        ? `Connexion ${label} indisponible depuis cette adresse : le serveur de connexion n’est pas joignable ici. Ouvre l’app via le serveur local (http://127.0.0.1:4174) — sur le déploiement public, le backend doit encore être mis en ligne (VITE_API_BASE).`
+        : (e?.message || 'Erreur OAuth'));
       setLoading(false);
     }
   }

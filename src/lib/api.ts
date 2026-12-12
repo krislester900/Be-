@@ -10,6 +10,10 @@ async function req<T>(url: string, init?: RequestInit): Promise<T> {
     credentials: 'include',
     ...init,
   });
+  const contentType = r.headers.get('content-type') || '';
+  if (contentType.includes('text/html')) {
+    throw new Error('BACKEND_UNREACHABLE');
+  }
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
     const err: any = new Error(data?.message || `Erreur ${r.status}`);

@@ -99,13 +99,19 @@ export default function ProfilePage({ profile, onChange, fullState, onStateChang
     }
   }
 
+  const [linkError, setLinkError] = useState('');
   async function handleLink(provider: 'google' | 'linkedin') {
     setLinking(provider);
+    setLinkError('');
     try {
       const { url } = await api.oauthLink(provider);
+      if (!url) throw new Error('BACKEND_UNREACHABLE');
       window.location.href = url;
-    } catch {
+    } catch (e: any) {
       setLinking(null);
+      setLinkError(e?.message === 'BACKEND_UNREACHABLE'
+        ? 'Connexion indisponible depuis cette adresse : le serveur n’est pas joignable ici. Ouvre l’app via http://127.0.0.1:4174.'
+        : 'Impossible de démarrer la liaison du compte. Réessaie depuis le serveur local.');
     }
   }
 
@@ -330,7 +336,8 @@ export default function ProfilePage({ profile, onChange, fullState, onStateChang
                 {renderProviderBtn('google', 'Google', 'https://www.gstatic.com/images/branding/product/1x/googleg_48dp.png')}
                 {renderProviderBtn('linkedin', 'LinkedIn', 'https://content.linkedin.com/content/dam/me/business/en-us/amp/brand-site/v2/bg/LI-Bug.svg.original.svg')}
               </div>
-              {user?.provider && user.provider !== 'email' && (
+              {linkError && <p style={{fontSize:13, color:'#BA1A1A', fontWeight:600, marginTop:10}}>{linkError}</p>}
+            {user?.provider && user.provider !== 'email' && (
                 <p style={{ fontSize: 12, color: '#434657', marginTop: 10 }}>
                   Connecté via <strong>{user.provider}</strong> {user.name && `(${user.name})`} {user.email && `· ${user.email}`}
                 </p>
