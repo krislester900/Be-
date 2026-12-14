@@ -6,7 +6,11 @@ import { api } from '../lib/api';
 import { defaultState, clearSavedState } from '../lib/storage';
 import UserAvatar from './UserAvatar';
 
-const nav = [
+type NavItem =
+  | { icon: string; label: string; section: string; to: string; external?: false }
+  | { icon: string; label: string; section: string; href: string; external: true };
+
+const nav: NavItem[] = [
   { to: '/', icon: 'dashboard', label: 'Tableau de bord', section: 'Mon espace' },
   { to: '/profil', icon: 'person', label: 'Mon profil', section: 'Mon espace' },
   { to: '/cv', icon: 'description', label: 'Mon CV', section: 'Mon espace' },
@@ -17,7 +21,7 @@ const nav = [
   { to: '/etablissements', icon: 'account_balance', label: 'Universités & Lycées', section: 'Trouver ma voie' },
   { to: '/agent', icon: 'smart_toy', label: 'Agent IA', section: 'Trouver ma voie' },
   { to: '/feedback', icon: 'rate_review', label: 'Feedback', section: 'Trouver ma voie' },
-  { to: '/a-propos', icon: 'info', label: 'À propos', section: 'Trouver ma voie' },
+  { href: '/corp/', icon: 'public', label: 'Kris Ndri Corp', section: 'Le groupe', external: true },
 ];
 
 const mobileTabs = [
@@ -45,7 +49,7 @@ function titleFor(path: string) {
   if (path.startsWith('/suivi')) return 'Mon suivi';
   if (path.startsWith('/connexion')) return 'Connexion / Compte';
   if (path.startsWith('/feedback')) return 'Feedback';
-  if (path.startsWith('/a-propos')) return 'À propos';
+  if (path.startsWith('/a-propos')) return 'Kris Ndri Corp';
   return 'CapHorizon';
 }
 
@@ -72,14 +76,22 @@ export default function Layout({ profile }: { profile: Profile }) {
   function renderNav(onNavigate?: () => void) {
     return (
       <nav className="side-nav" aria-label="Navigation principale">
-        {['Mon espace', 'Trouver ma voie'].map((section) => (
+        {['Mon espace', 'Trouver ma voie', 'Le groupe'].map((section) => (
           <div key={section} className="nav-group">
             <div className="side-section">{section}</div>
             {nav.filter(i => i.section === section).map((item) => (
-              <NavLink key={item.to} to={item.to} end={item.to === '/'} onClick={onNavigate} className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`}>
-                <span className="material-symbols-outlined" aria-hidden="true">{item.icon}</span>
-                <span>{item.label}</span>
-              </NavLink>
+              item.external ? (
+                <a key={item.href} href={item.href} onClick={onNavigate} className="nav-item">
+                  <span className="material-symbols-outlined" aria-hidden="true">{item.icon}</span>
+                  <span>{item.label}</span>
+                  <span className="nav-ext" aria-hidden="true">↗</span>
+                </a>
+              ) : (
+                <NavLink key={item.to} to={item.to} end={item.to === '/'} onClick={onNavigate} className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`}>
+                  <span className="material-symbols-outlined" aria-hidden="true">{item.icon}</span>
+                  <span>{item.label}</span>
+                </NavLink>
+              )
             ))}
           </div>
         ))}

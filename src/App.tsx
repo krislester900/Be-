@@ -17,10 +17,15 @@ import LyceeProfilPage from './pages/LyceeProfilPage';
 import EtablissementsPage from './pages/EtablissementsPage';
 import UniversitesPage from './pages/UniversitesPage';
 import LyceesSearchPage from './pages/LyceesSearchPage';
-import AboutPage from './pages/AboutPage';
 import { useAppState } from './hooks/useAppState';
 import { useAuth } from './lib/auth';
 import LoadingPage from './components/LoadingPage';
+
+// La présentation du groupe est un site autonome, servi depuis /corp/.
+function CorpRedirect() {
+  useEffect(() => { window.location.replace('/corp/'); }, []);
+  return null;
+}
 
 export default function App() {
   const { user } = useAuth();
@@ -48,7 +53,7 @@ export default function App() {
                 <Route path="/etablissements" element={<EtablissementsPage profile={state.profile} />} />
         <Route path="/universites" element={<UniversitesPage profile={state.profile} />} />
         <Route path="/lycees" element={<LyceesSearchPage profile={state.profile} />} />
-        <Route path="/a-propos" element={<AboutPage />} />
+        <Route path="/a-propos" element={<CorpRedirect />} />
         <Route path="/agent" element={<AgentPage profile={state.profile} goals={state.goals} applications={state.applications} onAddGoal={(goal)=>setState(s=>({...s, goals:[goal, ...s.goals]}))} chatConversations={{ conversations: state.conversations, activeId: state.activeConversationId }} onConversationsChange={(conversations, activeConversationId) => setState(s => ({...s, conversations, activeConversationId}))} />} />
         <Route path="/suivi" element={<Suivi goals={state.goals} applications={state.applications} onGoalsChange={(goals)=>setState(s=>({...s, goals}))} onApplicationsChange={(applications)=>setState(s=>({...s, applications}))} />} />
         <Route path="/connexion" element={<AuthPage profile={state.profile} />} />

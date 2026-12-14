@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "npm run build && node server.mjs",
     "start": "node server.mjs",
+    "prebuild": "node scripts/copy-corp.mjs",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview"

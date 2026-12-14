@@ -30,3 +30,6 @@ server/data/
 # secrets locaux (cles API / OAuth) - ne jamais commiter
 .env
 .env.local
+
+# copie générée du site du groupe (source: corp/)
+/public/corp

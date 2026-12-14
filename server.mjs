@@ -823,7 +823,9 @@ function serveStatic(req, res) {
   const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
   let filePath = path.join(DIST, urlPath === '/' ? 'index.html' : urlPath);
   if (!filePath.startsWith(DIST)) return send(res, 403, 'Forbidden');
-  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) filePath = path.join(DIST, 'index.html');
+  // /corp/ (site du groupe) : servir l'index.html du dossier avant le repli SPA.
+  if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) filePath = path.join(filePath, 'index.html');
+  if (!fs.existsSync(filePath)) filePath = path.join(DIST, 'index.html');
   if (!fs.existsSync(filePath)) return send(res, 404, 'Not found. Lancez "npm run build" d\'abord.');
   const ext = path.extname(filePath).toLowerCase();
   // Cache propre : l'index se revalide toujours (nouveaux déploiements pris
