@@ -15,7 +15,7 @@ Palette blanc / noir, logo « K by kris n’dri ».
 
 ## Sites en ligne
 
-- **CapHorizon** — https://caphorizon.krislester900.workers.dev
+- **CapHorizon** — https://be-1-3adh.onrender.com
 - **Lisière** — https://lisi-re.krislester900.workers.dev
   (récits personnels, confessions et échanges humains, dans un environnement zen)
 
@@ -34,7 +34,8 @@ python3 -m http.server 4175 --bind 127.0.0.1
 Le site est copié automatiquement dans `public/corp` par `scripts/copy-corp.mjs`
 (au `npm run build`) et servi sur **`/corp/`** :
 
-- https://caphorizon.krislester900.workers.dev/corp/
+- https://caphorizon.krislester900.workers.dev/corp/  (adresse actuelle du site du groupe)
+- https://be-1-3adh.onrender.com/corp/  (une fois Render à jour)
 
 Il reste 100 % statique : il peut aussi être déployé seul sur Cloudflare Pages,
 GitHub Pages, Netlify ou Render Static Site, sans build ni variable d’environnement.
