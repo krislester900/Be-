@@ -13,11 +13,13 @@ Palette blanc / noir, logo « K by kris n’dri ».
 | `sites.html` | Le site en ligne, lien officiel |
 | `contact.html` | Canaux de contact officiels |
 
-## Site en ligne
+## Sites en ligne
 
 - **CapHorizon** — https://caphorizon.krislester900.workers.dev
+- **Lisière** — https://lisi-re.krislester900.workers.dev
+  (récits personnels, confessions et échanges humains, dans un environnement zen)
 
-Un seul site du groupe est en ligne aujourd’hui. Les prochains seront ajoutés
+Deux sites du groupe sont en ligne aujourd’hui. Les prochains seront ajoutés
 dans `index.html`, `sites.html` et les pieds de page (bloc « Nos sites »).
 
 ## Aperçu local
