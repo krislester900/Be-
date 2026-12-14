@@ -203,7 +203,9 @@ p { margin: 0; }
 .card-featured { background: var(--surface); }
 .card-soon { border-style: dashed; box-shadow: none; background: var(--soft); }
 .card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-.card-icon { font-size: 22px; }
+.card-icon { font-size: 22px; display: inline-flex; align-items: center; justify-content: center; }
+.card-icon img { display: block; }
+.card-icon-lisiere { width: 44px; height: 50px; }
 .card h3 { font-size: 21px; margin-bottom: 8px; }
 .card-sub { color: var(--muted); font-size: 14px; line-height: 1.55; }
 .mini-list { margin: 14px 0 18px; padding-left: 18px; color: var(--muted); font-size: 13px; line-height: 1.8; }
@@ -263,6 +265,7 @@ p { margin: 0; }
   border: 2px solid var(--ink); border-radius: 12px; font-size: 24px;
   background: var(--soft);
 }
+.site-badge img { display: block; }
 .site-row h3 { font-size: 19px; margin-bottom: 3px; }
 .site-row p { color: var(--muted); font-size: 13px; line-height: 1.5; }
 .site-row .btn { flex-shrink: 0; }
