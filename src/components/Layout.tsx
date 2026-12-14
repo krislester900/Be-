@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { defaultState, clearSavedState } from '../lib/storage';
 import UserAvatar from './UserAvatar';
+import { CORP_SITE_URL } from '../lib/links';
 
 type NavItem =
   | { icon: string; label: string; section: string; to: string; external?: false }
@@ -21,7 +22,7 @@ const nav: NavItem[] = [
   { to: '/etablissements', icon: 'account_balance', label: 'Universités & Lycées', section: 'Trouver ma voie' },
   { to: '/agent', icon: 'smart_toy', label: 'Agent IA', section: 'Trouver ma voie' },
   { to: '/feedback', icon: 'rate_review', label: 'Feedback', section: 'Trouver ma voie' },
-  { href: '/corp/', icon: 'public', label: 'Kris Ndri Corp', section: 'Le groupe', external: true },
+  { href: CORP_SITE_URL, icon: 'public', label: 'Kris Ndri Corp', section: 'Le groupe', external: true },
 ];
 
 const mobileTabs = [
@@ -81,7 +82,7 @@ export default function Layout({ profile }: { profile: Profile }) {
             <div className="side-section">{section}</div>
             {nav.filter(i => i.section === section).map((item) => (
               item.external ? (
-                <a key={item.href} href={item.href} onClick={onNavigate} className="nav-item">
+                <a key={item.href} href={item.href} target="_blank" rel="noreferrer" onClick={onNavigate} className="nav-item">
                   <span className="material-symbols-outlined" aria-hidden="true">{item.icon}</span>
                   <span>{item.label}</span>
                   <span className="nav-ext" aria-hidden="true">↗</span>

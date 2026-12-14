@@ -28,7 +28,13 @@ python3 -m http.server 4175 --bind 127.0.0.1
 # http://127.0.0.1:4175
 ```
 
-## Déploiement
+## Publication
 
-Site 100 % statique : Cloudflare Pages, GitHub Pages, Netlify ou Render Static Site.
-Aucune variable d’environnement, aucune commande de build.
+Le site est copié automatiquement dans `public/corp` par `scripts/copy-corp.mjs`
+(au `npm run build`) et servi sur **`/corp/`** :
+
+- https://caphorizon.krislester900.workers.dev/corp/
+- https://be-1-3adh.onrender.com/corp/
+
+Il reste 100 % statique : il peut aussi être déployé seul sur Cloudflare Pages,
+GitHub Pages, Netlify ou Render Static Site, sans build ni variable d’environnement.

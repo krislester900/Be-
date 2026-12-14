@@ -19,11 +19,12 @@ import UniversitesPage from './pages/UniversitesPage';
 import LyceesSearchPage from './pages/LyceesSearchPage';
 import { useAppState } from './hooks/useAppState';
 import { useAuth } from './lib/auth';
+import { CORP_SITE_URL } from './lib/links';
 import LoadingPage from './components/LoadingPage';
 
 // La présentation du groupe est un site autonome, servi depuis /corp/.
 function CorpRedirect() {
-  useEffect(() => { window.location.replace('/corp/'); }, []);
+  useEffect(() => { window.location.replace(CORP_SITE_URL); }, []);
   return null;
 }
 
