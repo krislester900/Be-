@@ -163,7 +163,36 @@ async function handleMe(req, res) {
 }
 
 // --- OAuth helpers ---
-function generateState() { return crypto.randomBytes(16).toString('hex'); }
+// L'état OAuth est signé (HMAC) et vérifiable sans cookie : indispensable quand
+// le front tourne sur un autre domaine (Cloudflare) et que le navigateur bloque
+// les cookies tiers (Safari, navigation privée).
+const OAUTH_STATE_SECRET = process.env.OAUTH_STATE_SECRET || GOOGLE_CLIENT_SECRET || crypto.randomBytes(32).toString('hex');
+const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
+function signStatePayload(payload) {
+  return crypto.createHmac('sha256', OAUTH_STATE_SECRET).update(payload).digest('base64url');
+}
+function generateState() {
+  const payload = `${Date.now()}.${crypto.randomBytes(8).toString('hex')}`;
+  return `${payload}.${signStatePayload(payload)}`;
+}
+function verifySignedState(state) {
+  if (typeof state !== 'string' || state.length > 300) return false;
+  const i = state.lastIndexOf('.');
+  if (i <= 0) return false;
+  const payload = state.slice(0, i);
+  const sig = state.slice(i + 1);
+  const expected = signStatePayload(payload);
+  if (sig.length !== expected.length) return false;
+  try {
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return false;
+  } catch { return false; }
+  const ts = Number(payload.split('.')[0]);
+  return Number.isFinite(ts) && ts > 0 && Date.now() - ts < OAUTH_STATE_TTL_MS;
+}
+function stateIsValid(state, savedState) {
+  if (verifySignedState(state)) return true;   // sans cookie (cross-site)
+  return Boolean(state) && state === savedState; // ancien mode cookie
+}
 function setOAuthStateCookie(res, state) {
   res.setHeader('Set-Cookie', `ch_oauth_state=${state}; Path=/; HttpOnly; ${COOKIE_ATTRS}; Max-Age=600`);
 }
@@ -229,7 +258,7 @@ async function handleGoogleCallback(req, res) {
   const code = u.searchParams.get('code');
   const state = u.searchParams.get('state');
   const savedState = getAndClearOAuthState(req, res);
-  if (!code || state !== savedState) return send(res, 400, 'Invalid OAuth state', { 'Content-Type': 'text/plain' });
+  if (!code || !stateIsValid(state, savedState)) return send(res, 400, 'Invalid OAuth state', { 'Content-Type': 'text/plain' });
   try {
     const tokenRes = await exchangeCodeForToken('https://oauth2.googleapis.com/token', {
       code, client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET,
@@ -269,7 +298,7 @@ async function handleLinkedInCallback(req, res) {
   const code = u.searchParams.get('code');
   const state = u.searchParams.get('state');
   const savedState = getAndClearOAuthState(req, res);
-  if (!code || state !== savedState) return send(res, 400, 'Invalid OAuth state', { 'Content-Type': 'text/plain' });
+  if (!code || !stateIsValid(state, savedState)) return send(res, 400, 'Invalid OAuth state', { 'Content-Type': 'text/plain' });
   try {
     const tokenRes = await exchangeCodeForToken('https://www.linkedin.com/oauth/v2/accessToken', {
       code, client_id: LINKEDIN_CLIENT_ID, client_secret: LINKEDIN_CLIENT_SECRET,
@@ -323,7 +352,7 @@ async function handleGoogleLinkCallback(req, res) {
   const state = u.searchParams.get('state');
   const savedState = getAndClearOAuthState(req, res);
   const user = authUser(req);
-  if (!user || !code || state !== savedState) return res.writeHead(302, { Location: '/connexion?error=link_failed' }), res.end();
+  if (!user || !code || !stateIsValid(state, savedState)) return res.writeHead(302, { Location: '/connexion?error=link_failed' }), res.end();
   try {
     const tokenRes = await exchangeCodeForToken('https://oauth2.googleapis.com/token', {
       code, client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET,
@@ -343,7 +372,7 @@ async function handleLinkedInLinkCallback(req, res) {
   const state = u.searchParams.get('state');
   const savedState = getAndClearOAuthState(req, res);
   const user = authUser(req);
-  if (!user || !code || state !== savedState) return res.writeHead(302, { Location: '/connexion?error=link_failed' }), res.end();
+  if (!user || !code || !stateIsValid(state, savedState)) return res.writeHead(302, { Location: '/connexion?error=link_failed' }), res.end();
   try {
     const tokenRes = await exchangeCodeForToken('https://www.linkedin.com/oauth/v2/accessToken', {
       code, client_id: LINKEDIN_CLIENT_ID, client_secret: LINKEDIN_CLIENT_SECRET,
