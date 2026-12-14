@@ -17,6 +17,7 @@ const nav = [
   { to: '/etablissements', icon: 'account_balance', label: 'Universités & Lycées', section: 'Trouver ma voie' },
   { to: '/agent', icon: 'smart_toy', label: 'Agent IA', section: 'Trouver ma voie' },
   { to: '/feedback', icon: 'rate_review', label: 'Feedback', section: 'Trouver ma voie' },
+  { to: '/a-propos', icon: 'info', label: 'À propos', section: 'Trouver ma voie' },
 ];
 
 const mobileTabs = [
@@ -44,6 +45,7 @@ function titleFor(path: string) {
   if (path.startsWith('/suivi')) return 'Mon suivi';
   if (path.startsWith('/connexion')) return 'Connexion / Compte';
   if (path.startsWith('/feedback')) return 'Feedback';
+  if (path.startsWith('/a-propos')) return 'À propos';
   return 'CapHorizon';
 }
 

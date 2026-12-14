@@ -543,3 +543,26 @@ input, select, textarea { font-family: inherit; }
   .splash-logo2 { width: 88px; height: 88px; }
   .splash-foot { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
 }
+
+/* Connexion split-screen (panneau de marque + formulaire), esprit page d'accueil Stitch */
+.auth-split { display: flex; gap: 20px; flex-wrap: wrap; align-items: stretch; }
+.auth-split > * { flex: 1 1 340px; min-width: 0; }
+.auth-brand {
+  padding: 24px;
+  background: linear-gradient(150deg, #FFD600 0%, #FFE873 60%, #FFF3B0 100%);
+  display: flex; flex-direction: column;
+}
+.auth-headline {
+  font-family: 'Wix Madefor Display', sans-serif; font-size: 34px; line-height: 38px;
+  font-weight: 800; letter-spacing: -0.4px; margin: 18px 0 8px;
+}
+.auth-sub { font-size: 15px; line-height: 23px; color: #222; margin: 0; max-width: 460px; }
+.auth-steps {
+  background: #fff; border: 2px solid var(--ink); border-radius: 12px;
+  box-shadow: 4px 4px 0 0 var(--ink); padding: 18px; margin-top: 20px;
+}
+@media (max-width: 860px) {
+  .auth-headline { font-size: 27px; line-height: 32px; }
+  .auth-brand { padding: 18px; }
+  .auth-steps { padding: 14px; }
+}
