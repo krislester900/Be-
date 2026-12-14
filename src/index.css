@@ -566,3 +566,45 @@ input, select, textarea { font-family: inherit; }
   .auth-brand { padding: 18px; }
   .auth-steps { padding: 14px; }
 }
+
+/* Page À propos : hero, sticker étoile, chiffres clés, bandeau défilant (esprit Reinvent Labs) */
+.about-hero { position: relative; overflow: hidden; }
+.about-hero .hl {
+  background: linear-gradient(180deg, transparent 58%, #fff 58%);
+  padding: 0 3px; border-radius: 3px;
+}
+.about-sticker {
+  position: absolute; top: 16px; right: 18px; z-index: 2;
+  width: 104px; height: 104px; display: grid; place-items: center; text-align: center;
+  background: var(--coral); color: #fff; font-weight: 800; font-size: 15px; line-height: 1.05;
+  transform: rotate(12deg); padding: 26px 18px;
+  clip-path: polygon(50% 0,61% 12%,77% 7%,80% 23%,96% 27%,89% 42%,100% 55%,86% 63%,89% 80%,72% 80%,64% 95%,50% 86%,36% 95%,28% 80%,11% 80%,14% 63%,0 55%,11% 42%,4% 27%,20% 23%,23% 7%,39% 12%);
+  -webkit-user-select: none; user-select: none;
+}
+.about-stats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.about-stat {
+  background: #fff; border: 2px solid var(--ink); border-radius: 8px;
+  box-shadow: 3px 3px 0 0 var(--ink); padding: 10px 14px; min-width: 118px; flex: 1 1 118px;
+}
+.about-stat b { display: block; font-family: 'Wix Madefor Display', sans-serif; font-size: 22px; line-height: 1.05; }
+.about-stat span { font-size: 12px; color: #434657; font-weight: 600; }
+.marquee-band {
+  background: var(--ink); color: var(--yellow); border: 2px solid var(--ink);
+  border-radius: 10px; overflow: hidden; white-space: nowrap; box-shadow: 4px 4px 0 0 var(--ink);
+}
+.marquee-track {
+  display: inline-flex; align-items: center; gap: 0; padding: 0;
+  font-family: 'Wix Madefor Display', sans-serif; font-size: 13px; font-weight: 800;
+  letter-spacing: .08em; text-transform: uppercase;
+  animation: marqueeSlide 30s linear infinite;
+}
+.marquee-group { display: inline-flex; align-items: center; gap: 30px; padding: 11px 0 11px 30px; }
+.marquee-item { display: inline-flex; align-items: center; gap: 30px; }
+.marquee-track i { color: var(--mint); font-style: normal; }
+@keyframes marqueeSlide { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .marquee-track { animation: none; } }
+@media (max-width: 640px) {
+  .about-sticker { width: 76px; height: 76px; font-size: 11px; top: 10px; right: 10px; padding: 18px 12px; }
+  .about-hero .auth-headline { padding-right: 58px; }
+  .about-stat { flex: 1 1 calc(50% - 10px); min-width: 0; }
+}

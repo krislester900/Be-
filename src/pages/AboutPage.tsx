@@ -35,7 +35,8 @@ export default function AboutPage() {
   return (
     <div className="page-grid" style={{ maxWidth: 1100 }}>
       {/* Hero de marque */}
-      <section className="nb-card auth-brand" aria-label="Présentation CapHorizon">
+      <section className="nb-card auth-brand about-hero" aria-label="Présentation CapHorizon">
+        <span className="about-sticker" aria-hidden="true">100 %<br />gratuit</span>
         <div className="brand" style={{ padding: 0, borderBottom: 'none' }}>
           <img src="/logo.jpg" alt="Logo CapHorizon" className="brand-logo" />
           <div>
@@ -44,17 +45,43 @@ export default function AboutPage() {
           </div>
           <span className="nb-tag" style={{ background: '#fff', marginLeft: 'auto' }}>Kris Ndri Corp</span>
         </div>
-        <h2 className="auth-headline">Trouve ta voie,<br />étape par étape.</h2>
+        <h2 className="auth-headline">Trouve ta voie,<br /><span className="hl">étape par étape.</span></h2>
         <p className="auth-sub">
           CapHorizon accompagne les <strong>élèves</strong>, <strong>étudiants</strong> et <strong>travailleurs</strong> de Côte d’Ivoire
           dans leur orientation, leur recherche d’emploi et leur budget réel — avec un agent IA
           qui connaît ton profil, tes notes et tes projets, et qui calcule juste en francs CFA.
         </p>
+        <div className="about-stats">
+          {[
+            { n: '50', l: 'sources d’emploi' },
+            { n: '3', l: 'publics accompagnés' },
+            { n: '2', l: 'cartes interactives' },
+            { n: '0 FCFA', l: 'pour toi, toujours' },
+          ].map(s => (
+            <div key={s.l} className="about-stat">
+              <b>{s.n}</b>
+              <span>{s.l}</span>
+            </div>
+          ))}
+        </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 18 }}>
           <NavLink to="/connexion" className="nb-btn primary" style={{ padding: '10px 16px' }}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>arrow_forward</span>Commencer gratuitement</NavLink>
           <NavLink to="/agent" className="nb-btn" style={{ padding: '10px 16px', background: '#fff' }}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>smart_toy</span>Parler à l’agent</NavLink>
         </div>
       </section>
+
+      {/* Bandeau défilant */}
+      <div className="marquee-band" aria-hidden="true">
+        <div className="marquee-track">
+          {[0, 1].map(k => (
+            <span className="marquee-group" key={k}>
+              {['Orientation', 'Offres vérifiées', 'Budget FCFA', 'CV & lettres', 'Agent IA', 'Universités', 'Lycées', '50 sources'].map(l => (
+                <span className="marquee-item" key={l}>{l} <i>★</i></span>
+              ))}
+            </span>
+          ))}
+        </div>
+      </div>
 
       {/* Les trois publics */}
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
