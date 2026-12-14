@@ -337,3 +337,10 @@ p { margin: 0; }
   .marquee-track { animation: none; }
   .btn { transition: none; }
 }
+
+.btn-disabled {
+  opacity: .55; cursor: not-allowed; background: #F1EFE7;
+  box-shadow: none; transform: none;
+}
+.btn-disabled:hover { transform: none; box-shadow: none; }
+.footer-soon { display: block; color: #8A8F9C; font-size: 14px; padding: 3px 0; }

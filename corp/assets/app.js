@@ -8,6 +8,8 @@
       nav.classList.toggle('open', open);
       btn.setAttribute('aria-expanded', String(open));
       btn.querySelector('.material-sym').textContent = open ? '✕' : '☰';
+      const label = btn.querySelector('.menu-label');
+      if (label) label.textContent = open ? 'Fermer' : 'Menu';
     };
     btn.addEventListener('click', () => setOpen(!nav.classList.contains('open')));
     nav.addEventListener('click', (e) => {
